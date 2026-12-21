@@ -44,6 +44,10 @@ class AboutPage extends HookConsumerWidget {
     });
 
     final conditionalTiles = [
+      const ListTile(
+        title: Text('多伦多不多了'),
+        subtitle: Text('自由无罪 万物皆自由\n最大的愿望就是所有人都不需要使用VPN\n基于开源项目 Hiddify (https://github.com/hiddify/hiddify-app) 套壳改造，遵循 GPL-3.0 及上游附加条件。'),
+      ),
       if (appInfo.release.allowCustomUpdateChecker)
         ListTile(
           title: Text(t.pages.about.checkForUpdate),
