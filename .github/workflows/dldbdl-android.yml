@@ -1,0 +1,11 @@
+name: Build Android APK (多伦多不多了)
+on:
+  workflow_dispatch:
+jobs:
+  android:
+    uses: ./.github/workflows/build-android.yml
+    with:
+      release: true
+      channel: dev
+      targets: '["apk"]'
+      generated-code: false
