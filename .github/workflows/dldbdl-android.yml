@@ -1,11 +1,79 @@
+# DLDBDL （多伦多不多了） Android APK build.
+# Self-contained: does not call upstream build-android.yml, whose release mode
+# needs the upstream signing secrets (absent in this fork, producing an empty
+# key.jks and failing :app:packageRelease). With no android/key.properties,
+# android/app/build.gradle falls back to debug signing, which is installable
+# for internal testing. Replace with a real release keystore before public
+# distribution; no real keys are stored in this repository.
 name: Build Android APK (多伦多不多了)
 on:
   workflow_dispatch:
+env:
+  CHANNEL: dev
 jobs:
-  android:
-    uses: ./.github/workflows/build-android.yml
-    with:
-      release: true
-      channel: dev
-      targets: '["apk"]'
-      generated-code: false
+  android-apk:
+    name: android-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+
+      - uses: ./.github/actions/setup-flutter
+        with:
+          platform: android-apk
+          generated-code: false
+
+      - name: Resolve Maven Central through Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/maven-central-mirror.init.gradle ~/.gradle/init.d/
+
+      - name: Build APK (debug-signed release build)
+        run: |
+          set -o pipefail
+          for wait in 90 180 0; do
+            if make android-apk-release 2>&1 | tee build.log; then exit 0; fi
+            if [[ $wait == 0 ]] || ! grep -qE 'status code 429|Could not (GET|resolve)|while downloading artifacts' build.log; then
+              exit 1
+            fi
+            echo "::warning::a download failed; building again in ${wait}s"
+            sleep "$wait"
+          done
+
+      - name: Collect the APKs
+        run: |
+          mkdir out
+          ls -R build/app/outputs
+          apk=build/app/outputs/flutter-apk
+          cp $apk/*arm64-v8a*.apk out/DLDBDL-Android-arm64.apk || echo "no arm64 apk"
+          cp $apk/*armeabi-v7a*.apk out/DLDBDL-Android-arm7.apk || echo "no arm7 apk"
+          cp $apk/*x86_64*.apk out/DLDBDL-Android-x86_64.apk || echo "no x64 apk"
+          cp $apk/app-release.apk out/DLDBDL-Android-universal.apk || echo "no universal apk"
+          ls -lh out
+
+      - name: Upload the artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: dldbdl-android-apk
+          path: out
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
