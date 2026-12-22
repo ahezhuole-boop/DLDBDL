@@ -22,6 +22,7 @@ class AccountState {
     this.quotaRemainingBytes,
     this.busy = false,
     this.message,
+    this.emailCodeRequired = true,
   });
 
   final String? email;
@@ -33,6 +34,10 @@ class AccountState {
   /// Last result or error, shown to the user as-is.
   final String? message;
 
+  /// False only when the backend reports email sending is not configured
+  /// yet; registration then proceeds without a code until SMTP is set up.
+  final bool emailCodeRequired;
+
   bool get loggedIn => token != null && token!.isNotEmpty;
 
   AccountState copyWith({
@@ -42,6 +47,7 @@ class AccountState {
     int? quotaRemainingBytes,
     bool? busy,
     String? message,
+    bool? emailCodeRequired,
     bool clearMessage = false,
   }) {
     return AccountState(
@@ -51,6 +57,7 @@ class AccountState {
       quotaRemainingBytes: quotaRemainingBytes ?? this.quotaRemainingBytes,
       busy: busy ?? this.busy,
       message: clearMessage ? null : (message ?? this.message),
+      emailCodeRequired: emailCodeRequired ?? this.emailCodeRequired,
     );
   }
 }
@@ -94,19 +101,72 @@ class AccountNotifier extends Notifier<AccountState> {
     if (error == 'registration_closed_invite_only') {
       return '注册暂未开放：目前是内测邀请制，请等正式开放或联系 @asarat07。';
     }
+    switch (error) {
+      case 'invalid_email':
+        return '邮箱格式不正确。';
+      case 'email_already_registered':
+        return '这个邮箱已经注册过了，直接登录即可。';
+      case 'email_not_configured':
+        return '邮箱验证暂未开通，可直接填密码注册。';
+      case 'email_send_failed':
+        return '验证码发送失败，请稍后重试。';
+      case 'rate_limited':
+        return '发送太频繁，请稍后再试。';
+      case 'code_required':
+        return '请输入邮箱收到的 6 位验证码。';
+      case 'code_invalid':
+        return '验证码不正确，请核对后重试。';
+      case 'code_expired':
+        return '验证码已过期，请重新发送。';
+      case 'code_attempts_exceeded':
+        return '验证码错误次数太多，请重新发送。';
+    }
     if (error is String && error.isNotEmpty) return error;
     return '$fallback（HTTP ${response.statusCode}）';
   }
 
   Future<bool> login(String email, String password) => _auth('/api/login', email, password, isRegister: false);
 
-  Future<bool> register(String email, String password) => _auth('/api/register', email, password, isRegister: true);
+  Future<bool> register(String email, String password, String code) =>
+      _auth('/api/register', email, password, isRegister: true, code: code);
 
-  Future<bool> _auth(String path, String email, String password, {required bool isRegister}) async {
+  /// Sends a 6-digit registration code to [email]. Returns true when the
+  /// code was sent (start the resend countdown); false otherwise, with the
+  /// reason in [AccountState.message].
+  Future<bool> sendRegisterCode(String email) async {
     if (state.busy) return false;
     state = state.copyWith(busy: true, clearMessage: true);
     try {
-      var response = await _request((dio) => dio.post<dynamic>(path, data: {'email': email, 'password': password}));
+      final response = await _request(
+        (dio) => dio.post<dynamic>('/api/register/send-code', data: {'email': email}),
+      );
+      if (response.statusCode != null && response.statusCode! < 300) {
+        state = state.copyWith(busy: false, emailCodeRequired: true, message: '验证码已发送到邮箱，10 分钟内有效。');
+        return true;
+      }
+      final notConfigured = _body(response)['error'] == 'email_not_configured';
+      state = state.copyWith(
+        busy: false,
+        emailCodeRequired: notConfigured ? false : state.emailCodeRequired,
+        message: _errorText(response, '验证码发送失败'),
+      );
+      return false;
+    } on DioException {
+      state = state.copyWith(busy: false, message: '连不上服务器，请检查网络后重试。');
+      return false;
+    }
+  }
+
+  Future<bool> _auth(String path, String email, String password, {required bool isRegister, String code = ''}) async {
+    if (state.busy) return false;
+    state = state.copyWith(busy: true, clearMessage: true);
+    try {
+      var response = await _request(
+        (dio) => dio.post<dynamic>(
+          path,
+          data: {'email': email, 'password': password, if (isRegister && code.isNotEmpty) 'code': code},
+        ),
+      );
       var body = _body(response);
       // Some backends answer register without a token; log in right after.
       if (isRegister && response.statusCode != null && response.statusCode! < 300 && body['token'] == null) {
