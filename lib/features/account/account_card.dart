@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hiddify/features/account/account_notifier.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,13 +113,35 @@ class AccountLoginPage extends ConsumerStatefulWidget {
 class _AccountLoginPageState extends ConsumerState<AccountLoginPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _code = TextEditingController();
   bool _registerMode = false;
+  int _countdown = 0;
+  Timer? _timer;
 
   @override
   void dispose() {
+    _timer?.cancel();
     _email.dispose();
     _password.dispose();
+    _code.dispose();
     super.dispose();
+  }
+
+  Future<void> _sendCode() async {
+    final email = _email.text.trim();
+    if (email.isEmpty || _countdown > 0) return;
+    final sent = await ref.read(accountProvider.notifier).sendRegisterCode(email);
+    if (!sent || !mounted) return;
+    setState(() => _countdown = 60);
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _countdown <= 1) {
+        timer.cancel();
+        if (mounted) setState(() => _countdown = 0);
+      } else {
+        setState(() => _countdown--);
+      }
+    });
   }
 
   Future<void> _submit() async {
@@ -125,7 +149,14 @@ class _AccountLoginPageState extends ConsumerState<AccountLoginPage> {
     final password = _password.text;
     if (email.isEmpty || password.isEmpty) return;
     final notifier = ref.read(accountProvider.notifier);
-    final ok = _registerMode ? await notifier.register(email, password) : await notifier.login(email, password);
+    final code = _code.text.trim();
+    if (_registerMode && ref.read(accountProvider).emailCodeRequired && code.length != 6) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请先发送并填写邮箱验证码')));
+      return;
+    }
+    final ok = _registerMode
+        ? await notifier.register(email, password, code)
+        : await notifier.login(email, password);
     if (ok && mounted) Navigator.of(context).pop();
   }
 
@@ -150,6 +181,33 @@ class _AccountLoginPageState extends ConsumerState<AccountLoginPage> {
               autofillHints: const [AutofillHints.email],
               decoration: const InputDecoration(labelText: '邮箱', border: OutlineInputBorder()),
             ),
+            if (_registerMode) ...[
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _code,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      autofillHints: const [AutofillHints.oneTimeCode],
+                      decoration: const InputDecoration(
+                        labelText: '邮箱验证码',
+                        hintText: '6 位数字',
+                        border: OutlineInputBorder(),
+                        counterText: '',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  OutlinedButton(
+                    onPressed: account.busy || _countdown > 0 ? null : _sendCode,
+                    child: Text(_countdown > 0 ? '${_countdown}s 后重发' : '发送验证码'),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
             TextField(
               controller: _password,
