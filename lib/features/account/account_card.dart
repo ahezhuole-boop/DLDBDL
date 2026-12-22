@@ -1,0 +1,194 @@
+import 'package:hiddify/features/account/account_notifier.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// DLDBDL account card on the home page: login entry when logged out;
+/// email, remaining quota, daily check-in and re-import when logged in.
+class AccountCard extends ConsumerStatefulWidget {
+  const AccountCard({super.key});
+
+  @override
+  ConsumerState<AccountCard> createState() => _AccountCardState();
+}
+
+class _AccountCardState extends ConsumerState<AccountCard> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (ref.read(accountProvider).loggedIn) {
+        ref.read(accountProvider.notifier).refreshQuota();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final account = ref.watch(accountProvider);
+    final notifier = ref.read(accountProvider.notifier);
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.account_circle_rounded, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(
+                  account.loggedIn ? (account.email ?? '已登录') : '多伦多不多了账号',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (!account.loggedIn) ...[
+              const Text('登录后自动导入节点，不用手动粘贴订阅链接。'),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: account.busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const AccountLoginPage()),
+                      ),
+                child: const Text('登录 / 注册'),
+              ),
+            ] else ...[
+              if (account.quotaRemainingBytes != null)
+                Text(
+                  '剩余流量：${formatBytes(account.quotaRemainingBytes!)}'
+                  '${account.quotaTotalBytes != null ? ' / ${formatBytes(account.quotaTotalBytes!)}' : ''}',
+                  style: theme.textTheme.bodyLarge,
+                )
+              else
+                const Text('剩余流量：加载中…'),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton(
+                    onPressed: account.busy ? null : notifier.checkin,
+                    child: const Text('每日签到'),
+                  ),
+                  OutlinedButton(
+                    onPressed: account.busy ? null : notifier.reimport,
+                    child: const Text('重新导入节点'),
+                  ),
+                  TextButton(
+                    onPressed: account.busy ? null : notifier.logout,
+                    child: const Text('退出登录'),
+                  ),
+                ],
+              ),
+            ],
+            if (account.busy) ...[
+              const SizedBox(height: 12),
+              const LinearProgressIndicator(),
+            ],
+            if (account.message != null) ...[
+              const SizedBox(height: 8),
+              Text(account.message!, style: theme.textTheme.bodyMedium),
+            ],
+            if (account.usedHttpFallback) ...[
+              const SizedBox(height: 4),
+              Text(
+                '提示：HTTPS 证书还没装好，当前走 HTTP 备用线路登录，装好后会自动切回加密连接。',
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AccountLoginPage extends ConsumerStatefulWidget {
+  const AccountLoginPage({super.key});
+
+  @override
+  ConsumerState<AccountLoginPage> createState() => _AccountLoginPageState();
+}
+
+class _AccountLoginPageState extends ConsumerState<AccountLoginPage> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _registerMode = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final email = _email.text.trim();
+    final password = _password.text;
+    if (email.isEmpty || password.isEmpty) return;
+    final notifier = ref.read(accountProvider.notifier);
+    final ok = _registerMode ? await notifier.register(email, password) : await notifier.login(email, password);
+    if (ok && mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final account = ref.watch(accountProvider);
+    return Scaffold(
+      appBar: AppBar(title: Text(_registerMode ? '注册' : '登录')),
+      body: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('多伦多不多了', style: theme.textTheme.headlineMedium),
+            const SizedBox(height: 8),
+            const Text('自由无罪，万物皆自由。登录后节点会自动导入。'),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              decoration: const InputDecoration(labelText: '邮箱', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _password,
+              obscureText: true,
+              autofillHints: const [AutofillHints.password],
+              decoration: const InputDecoration(labelText: '密码', border: OutlineInputBorder()),
+              onSubmitted: (_) => _submit(),
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: account.busy ? null : _submit,
+              child: Text(account.busy ? '处理中…' : (_registerMode ? '注册并登录' : '登录')),
+            ),
+            TextButton(
+              onPressed: account.busy ? null : () => setState(() => _registerMode = !_registerMode),
+              child: Text(_registerMode ? '已有账号？去登录' : '没有账号？去注册'),
+            ),
+            if (account.busy) const LinearProgressIndicator(),
+            if (account.message != null) ...[
+              const SizedBox(height: 12),
+              Text(account.message!, style: theme.textTheme.bodyMedium),
+            ],
+            if (account.usedHttpFallback) ...[
+              const SizedBox(height: 4),
+              Text(
+                '提示：HTTPS 证书还没装好，当前走 HTTP 备用线路，装好后会自动切回加密连接。',
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
