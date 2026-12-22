@@ -15,11 +15,47 @@ class AppTheme {
   /// the app font's: a flag does not make a line taller.
   static const fontFamilyFallback = [FontFamily.hiddify, FontFamily.emoji];
 
+  /// DLDBDL brand theme: white background, black text, tech-blue accent,
+  /// no black border. The system colour scheme is deliberately ignored so
+  /// the app looks the same on every phone.
+  static const techBlue = Color(0xFF0066FF);
+
   ThemeData lightTheme(ColorScheme? lightColorScheme) {
-    final ColorScheme scheme = lightColorScheme ?? ColorScheme.fromSeed(seedColor: const Color(0xFF293CA0));
+    const scheme = ColorScheme.light(
+      primary: techBlue,
+      onPrimary: Colors.white,
+      primaryContainer: Color(0xFFDCE9FF),
+      onPrimaryContainer: Color(0xFF001A40),
+      secondary: techBlue,
+      onSecondary: Colors.white,
+      surface: Colors.white,
+      onSurface: Colors.black,
+      surfaceContainerLowest: Colors.white,
+      surfaceContainerLow: Color(0xFFF7F9FC),
+      surfaceContainer: Color(0xFFF0F4FA),
+      surfaceContainerHigh: Color(0xFFE8EEF7),
+      surfaceContainerHighest: Color(0xFFDFE8F5),
+      outline: Color(0xFFC9D4E3),
+      outlineVariant: Color(0xFFE1E9F3),
+    );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      scaffoldBackgroundColor: Colors.white,
+      appBarTheme: const AppBarThemeData(
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      cardTheme: const CardThemeData(
+        color: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+          side: BorderSide(color: Color(0xFFE1E9F3)),
+        ),
+      ),
       fontFamily: fontFamily,
       fontFamilyFallback: fontFamilyFallback,
       extensions: const <ThemeExtension<dynamic>>{ConnectionButtonTheme.light},
@@ -28,7 +64,7 @@ class AppTheme {
 
   ThemeData darkTheme(ColorScheme? darkColorScheme) {
     final ColorScheme scheme =
-        darkColorScheme ?? ColorScheme.fromSeed(seedColor: const Color(0xFF293CA0), brightness: Brightness.dark);
+        darkColorScheme ?? ColorScheme.fromSeed(seedColor: techBlue, brightness: Brightness.dark);
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
