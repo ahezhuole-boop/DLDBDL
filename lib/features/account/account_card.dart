@@ -94,13 +94,6 @@ class _AccountCardState extends ConsumerState<AccountCard> {
               const SizedBox(height: 8),
               Text(account.message!, style: theme.textTheme.bodyMedium),
             ],
-            if (account.usedHttpFallback) ...[
-              const SizedBox(height: 4),
-              Text(
-                '提示：HTTPS 证书还没装好，当前走 HTTP 备用线路登录，装好后会自动切回加密连接。',
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
-              ),
-            ],
           ],
         ),
       ),
@@ -178,13 +171,6 @@ class _AccountLoginPageState extends ConsumerState<AccountLoginPage> {
             if (account.message != null) ...[
               const SizedBox(height: 12),
               Text(account.message!, style: theme.textTheme.bodyMedium),
-            ],
-            if (account.usedHttpFallback) ...[
-              const SizedBox(height: 4),
-              Text(
-                '提示：HTTPS 证书还没装好，当前走 HTTP 备用线路，装好后会自动切回加密连接。',
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
-              ),
             ],
           ],
         ),
