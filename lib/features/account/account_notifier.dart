@@ -9,13 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// DLDBDL （多伦多不多了） account backend.
 ///
-/// Change these two constants when the backend gets its own domain.
-/// The HTTPS address is tried first; when it cannot be reached (the
-/// certificate is not installed yet) requests fall back to plain HTTP
-/// so the app keeps working, and the UI says so.
+/// Change this constant when the backend gets its own domain.
 abstract final class AccountBackend {
-  static const httpsBase = 'https://50.114.59.162.sslip.io';
-  static const httpFallbackBase = 'http://50.114.59.162:8443';
+  static const httpsBase = 'https://50.114.59.162.sslip.io:8443';
 }
 
 class AccountState {
@@ -26,7 +22,6 @@ class AccountState {
     this.quotaRemainingBytes,
     this.busy = false,
     this.message,
-    this.usedHttpFallback = false,
   });
 
   final String? email;
@@ -38,9 +33,6 @@ class AccountState {
   /// Last result or error, shown to the user as-is.
   final String? message;
 
-  /// True when the last successful request went over the HTTP fallback.
-  final bool usedHttpFallback;
-
   bool get loggedIn => token != null && token!.isNotEmpty;
 
   AccountState copyWith({
@@ -50,7 +42,6 @@ class AccountState {
     int? quotaRemainingBytes,
     bool? busy,
     String? message,
-    bool? usedHttpFallback,
     bool clearMessage = false,
   }) {
     return AccountState(
@@ -60,7 +51,6 @@ class AccountState {
       quotaRemainingBytes: quotaRemainingBytes ?? this.quotaRemainingBytes,
       busy: busy ?? this.busy,
       message: clearMessage ? null : (message ?? this.message),
-      usedHttpFallback: usedHttpFallback ?? this.usedHttpFallback,
     );
   }
 }
@@ -88,23 +78,9 @@ class AccountNotifier extends Notifier<AccountState> {
     ),
   );
 
-  /// Runs [request] against HTTPS first; on a connection-level failure
-  /// (unreachable, timeout, bad certificate) retries once over HTTP.
-  /// HTTP error statuses are answers, not connection failures, and are
-  /// returned without falling back.
   Future<Response<dynamic>> _request(
     Future<Response<dynamic>> Function(Dio dio) request,
-  ) async {
-    try {
-      final response = await request(_dio(AccountBackend.httpsBase));
-      state = state.copyWith(usedHttpFallback: false);
-      return response;
-    } on DioException {
-      final response = await request(_dio(AccountBackend.httpFallbackBase));
-      state = state.copyWith(usedHttpFallback: true);
-      return response;
-    }
-  }
+  ) => request(_dio(AccountBackend.httpsBase));
 
   Map<String, dynamic> _body(Response<dynamic> response) {
     final data = response.data;
