@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:hiddify/features/account/account_notifier.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// DLDBDL account card on the home page: login entry when logged out;
 /// email, remaining quota, daily check-in and re-import when logged in.
@@ -114,6 +115,7 @@ class _AccountLoginPageState extends ConsumerState<AccountLoginPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _code = TextEditingController();
+  final _inviteCode = TextEditingController();
   bool _registerMode = false;
   int _countdown = 0;
   Timer? _timer;
@@ -124,13 +126,14 @@ class _AccountLoginPageState extends ConsumerState<AccountLoginPage> {
     _email.dispose();
     _password.dispose();
     _code.dispose();
+    _inviteCode.dispose();
     super.dispose();
   }
 
   Future<void> _sendCode() async {
     final email = _email.text.trim();
     if (email.isEmpty || _countdown > 0) return;
-    final sent = await ref.read(accountProvider.notifier).sendRegisterCode(email);
+    final sent = await ref.read(accountProvider.notifier).sendRegisterCode(email, inviteCode: _inviteCode.text);
     if (!sent || !mounted) return;
     setState(() => _countdown = 60);
     _timer?.cancel();
@@ -155,7 +158,7 @@ class _AccountLoginPageState extends ConsumerState<AccountLoginPage> {
       return;
     }
     final ok = _registerMode
-        ? await notifier.register(email, password, code)
+        ? await notifier.register(email, password, code, inviteCode: _inviteCode.text)
         : await notifier.login(email, password);
     if (ok && mounted) Navigator.of(context).pop();
   }
@@ -182,6 +185,16 @@ class _AccountLoginPageState extends ConsumerState<AccountLoginPage> {
               decoration: const InputDecoration(labelText: '邮箱', border: OutlineInputBorder()),
             ),
             if (_registerMode) ...[
+              const SizedBox(height: 16),
+              TextField(
+                controller: _inviteCode,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: '邀请码（选填）',
+                  hintText: '邀请制开放时必填，如 DLD-XXXX-XXXX',
+                  border: OutlineInputBorder(),
+                ),
+              ),
               const SizedBox(height: 16),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,6 +243,71 @@ class _AccountLoginPageState extends ConsumerState<AccountLoginPage> {
               const SizedBox(height: 12),
               Text(account.message!, style: theme.textTheme.bodyMedium),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// DLDBDL brand card shown at the top of the home page: channel avatar,
+/// name, motto, the creator's dream, three promises and a YouTube button.
+class BrandCard extends StatelessWidget {
+  const BrandCard({super.key});
+
+  static final _youtubeUri = Uri.parse('https://www.youtube.com/@asarat007');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final blue = theme.colorScheme.primary;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.asset('assets/images/dldbdl_avatar.png', width: 56, height: 56, fit: BoxFit.cover),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('多伦多不多了', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 2),
+                      Text('自由无罪 万物皆自由', style: theme.textTheme.bodyMedium?.copyWith(color: blue, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: () => launchUrl(_youtubeUri, mode: LaunchMode.externalApplication),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  label: const Text('YouTube'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text('最大的愿望，就是所有人都不需要使用VPN。', style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final promise in const ['不收集数据', '无广告', '不搞暗套路'])
+                  Chip(
+                    avatar: Icon(Icons.check_circle_rounded, size: 16, color: blue),
+                    label: Text(promise),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
           ],
         ),
       ),

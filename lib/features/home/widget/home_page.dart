@@ -149,6 +149,7 @@ class HomePage extends HookConsumerWidget {
                           // AsyncData(value: final profile?) =>
                           MultiSliver(
                             children: [
+                              const SliverToBoxAdapter(child: BrandCard()),
                               const SliverToBoxAdapter(child: AccountCard()),
                               // const Gap(100),
                               switch (activeProfile) {

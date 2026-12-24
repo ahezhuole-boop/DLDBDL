@@ -98,8 +98,8 @@ class AccountNotifier extends Notifier<AccountState> {
   String _errorText(Response<dynamic> response, String fallback) {
     final body = _body(response);
     final error = body['error'] ?? body['detail'] ?? body['message'];
-    if (error == 'registration_closed_invite_only') {
-      return '注册暂未开放：目前是内测邀请制，请等正式开放或联系 @asarat07。';
+    if (error == 'registration_closed_invite_only' || error == 'registration_closed') {
+      return '注册暂未开放，请等正式开放或联系 @asarat07。';
     }
     switch (error) {
       case 'invalid_email':
@@ -120,6 +120,18 @@ class AccountNotifier extends Notifier<AccountState> {
         return '验证码已过期，请重新发送。';
       case 'code_attempts_exceeded':
         return '验证码错误次数太多，请重新发送。';
+      case 'invite_code_required':
+        return '需要邀请码才能注册，请填写邀请码。';
+      case 'invite_code_invalid':
+        return '邀请码无效，请核对后重试。';
+      case 'invite_code_expired':
+        return '邀请码已过期，请联系 @asarat07。';
+      case 'invite_code_exhausted':
+        return '邀请码已被用完，请联系 @asarat07。';
+      case 'registration_full':
+        return '本批名额已满，请等下一批开放。';
+      case 'quota_exceeded':
+        return '本月流量已用完，签到或等下月自动恢复。';
     }
     if (error is String && error.isNotEmpty) return error;
     return '$fallback（HTTP ${response.statusCode}）';
@@ -127,18 +139,18 @@ class AccountNotifier extends Notifier<AccountState> {
 
   Future<bool> login(String email, String password) => _auth('/api/login', email, password, isRegister: false);
 
-  Future<bool> register(String email, String password, String code) =>
-      _auth('/api/register', email, password, isRegister: true, code: code);
+  Future<bool> register(String email, String password, String code, {String inviteCode = ''}) =>
+      _auth('/api/register', email, password, isRegister: true, code: code, inviteCode: inviteCode);
 
   /// Sends a 6-digit registration code to [email]. Returns true when the
   /// code was sent (start the resend countdown); false otherwise, with the
   /// reason in [AccountState.message].
-  Future<bool> sendRegisterCode(String email) async {
+  Future<bool> sendRegisterCode(String email, {String inviteCode = ''}) async {
     if (state.busy) return false;
     state = state.copyWith(busy: true, clearMessage: true);
     try {
       final response = await _request(
-        (dio) => dio.post<dynamic>('/api/register/send-code', data: {'email': email}),
+        (dio) => dio.post<dynamic>('/api/register/send-code', data: {'email': email, if (inviteCode.trim().isNotEmpty) 'invite_code': inviteCode.trim()}),
       );
       if (response.statusCode != null && response.statusCode! < 300) {
         state = state.copyWith(busy: false, emailCodeRequired: true, message: '验证码已发送到邮箱，10 分钟内有效。');
@@ -157,14 +169,14 @@ class AccountNotifier extends Notifier<AccountState> {
     }
   }
 
-  Future<bool> _auth(String path, String email, String password, {required bool isRegister, String code = ''}) async {
+  Future<bool> _auth(String path, String email, String password, {required bool isRegister, String code = '', String inviteCode = ''}) async {
     if (state.busy) return false;
     state = state.copyWith(busy: true, clearMessage: true);
     try {
       var response = await _request(
         (dio) => dio.post<dynamic>(
           path,
-          data: {'email': email, 'password': password, if (isRegister && code.isNotEmpty) 'code': code},
+          data: {'email': email, 'password': password, if (isRegister && code.isNotEmpty) 'code': code, if (isRegister && inviteCode.trim().isNotEmpty) 'invite_code': inviteCode.trim()},
         ),
       );
       var body = _body(response);

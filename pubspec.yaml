@@ -172,6 +172,7 @@ flutter:
     # - assets/core/geoip.db
     # - assets/core/geosite.db
     - assets/images/logo.svg
+    - assets/images/dldbdl_avatar.png
     # Iran's lion and sun flag, which world_flags doesn't have
     - assets/images/ir_shir.svg
     # provider and support-link logos (Simple Icons SVGs; Azure, AWS, Oracle from its v10)
