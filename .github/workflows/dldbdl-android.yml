@@ -64,7 +64,7 @@ jobs:
             echo "storePassword=$STORE_PASSWORD"
             echo "keyPassword=$KEY_PASSWORD"
             echo "keyAlias=$KEY_ALIAS"
-            echo "storeFile=dldbdl-release.jks"
+            echo "storeFile=../dldbdl-release.jks"
           } > android/key.properties
           keytool -list -keystore android/dldbdl-release.jks -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | grep -E 'SHA-256|Entry type' || true
 
