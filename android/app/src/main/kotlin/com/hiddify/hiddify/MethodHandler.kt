@@ -1,6 +1,5 @@
 package com.hiddify.hiddify
 
-import android.provider.Settings
 import android.util.Log
 import com.hiddify.hiddify.bg.BoxService
 //import com.hiddify.hiddify.bg.BoxService.Companion.workingDir
@@ -155,7 +154,7 @@ class MethodHandler(private val scope: CoroutineScope) : FlutterPlugin,
 
             "get_android_id" -> {
                 val ctx = MainActivity.instance
-                val id = if (ctx != null) Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) else null
+                val id = if (ctx != null) android.provider.Settings.Secure.getString(ctx.contentResolver, android.provider.Settings.Secure.ANDROID_ID) else null
                 result.success(id)
             }
 
