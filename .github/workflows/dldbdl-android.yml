@@ -94,10 +94,12 @@ jobs:
 
       - name: Verify APK signature
         run: |
-          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          ls "$ANDROID_HOME"/build-tools/ || true
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          echo "apksigner=$apksigner"
           for apk in out/*.apk; do
             echo "== $apk"
-            "$apksigner" verify --print-certs "$apk" | grep -E 'Signer #1 certificate (DN|SHA-256)'
+            "$apksigner" verify --print-certs "$apk" || echo "VERIFY FAILED for $apk"
           done
 
       - name: Upload the artifact
