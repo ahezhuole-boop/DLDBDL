@@ -198,10 +198,11 @@ class AccountNotifier extends Notifier<AccountState> {
     if (state.busy) return false;
     state = state.copyWith(busy: true, clearMessage: true);
     try {
+      final deviceId = isRegister ? await _deviceId() : '';
       var response = await _request(
         (dio) => dio.post<dynamic>(
           path,
-          data: {'email': email, 'password': password, if (isRegister && code.isNotEmpty) 'code': code, if (isRegister && inviteCode.trim().isNotEmpty) 'invite_code': inviteCode.trim(), if (isRegister) 'device_id': await _deviceId()},
+          data: {'email': email, 'password': password, if (isRegister && code.isNotEmpty) 'code': code, if (isRegister && inviteCode.trim().isNotEmpty) 'invite_code': inviteCode.trim(), if (isRegister) 'device_id': deviceId},
         ),
       );
       var body = _body(response);
