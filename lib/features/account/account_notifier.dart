@@ -1,4 +1,9 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:hiddify/core/preferences/preferences_provider.dart';
 import 'package:hiddify/features/profile/data/profile_data_providers.dart';
 import 'package:hiddify/features/profile/model/duplicate_profile_choice.dart';
@@ -130,6 +135,10 @@ class AccountNotifier extends Notifier<AccountState> {
         return '邀请码已被用完，请联系 @asarat07。';
       case 'registration_full':
         return '本批名额已满，请等下一批开放。';
+      case 'device_already_registered':
+        return '该设备已注册过账号，请直接登录。';
+      case 'email_domain_not_allowed':
+        return '暂不支持该邮箱注册，请使用 QQ、Gmail、Proton、Outlook、163 等主流邮箱，临时邮箱不可用。';
       case 'quota_exceeded':
         return '本月流量已用完，签到或等下月自动恢复。';
     }
@@ -169,6 +178,22 @@ class AccountNotifier extends Notifier<AccountState> {
     }
   }
 
+  Future<String> _deviceId() async {
+    String? raw;
+    try {
+      raw = await const MethodChannel('com.hiddify.app/method').invokeMethod<String>('get_android_id');
+    } catch (_) {}
+    if (raw == null || raw.isEmpty) {
+      raw = _prefs.getString('dldbdl_device_id');
+      if (raw == null || raw.isEmpty) {
+        final rnd = Random.secure();
+        raw = List.generate(32, (_) => rnd.nextInt(16).toRadixString(16)).join();
+        await _prefs.setString('dldbdl_device_id', raw);
+      }
+    }
+    return sha256.convert(utf8.encode('dldbdl-device:$raw')).toString();
+  }
+
   Future<bool> _auth(String path, String email, String password, {required bool isRegister, String code = '', String inviteCode = ''}) async {
     if (state.busy) return false;
     state = state.copyWith(busy: true, clearMessage: true);
@@ -176,7 +201,7 @@ class AccountNotifier extends Notifier<AccountState> {
       var response = await _request(
         (dio) => dio.post<dynamic>(
           path,
-          data: {'email': email, 'password': password, if (isRegister && code.isNotEmpty) 'code': code, if (isRegister && inviteCode.trim().isNotEmpty) 'invite_code': inviteCode.trim()},
+          data: {'email': email, 'password': password, if (isRegister && code.isNotEmpty) 'code': code, if (isRegister && inviteCode.trim().isNotEmpty) 'invite_code': inviteCode.trim(), if (isRegister) 'device_id': await _deviceId()},
         ),
       );
       var body = _body(response);
