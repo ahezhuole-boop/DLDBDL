@@ -16,7 +16,7 @@ jobs:
       - uses: ./.github/actions/setup-flutter
         with:
           platform: windows
-          generated-code: true
+          generated-code: false
       - name: Prepare Windows core libs
         shell: bash
         run: make windows-libs
