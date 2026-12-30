@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -183,6 +184,12 @@ class AccountNotifier extends Notifier<AccountState> {
     try {
       raw = await const MethodChannel('com.hiddify.app/method').invokeMethod<String>('get_android_id');
     } catch (_) {}
+    if ((raw == null || raw.isEmpty) && Platform.isWindows) {
+      // Machine identity on Windows: computer + user name, hashed below.
+      final env = Platform.environment;
+      final machine = '${env['COMPUTERNAME'] ?? Platform.localHostname}:${env['USERNAME'] ?? ''}';
+      if (machine.trim().isNotEmpty && machine != ':') raw = 'win:$machine';
+    }
     if (raw == null || raw.isEmpty) {
       raw = _prefs.getString('dldbdl_device_id');
       if (raw == null || raw.isEmpty) {
