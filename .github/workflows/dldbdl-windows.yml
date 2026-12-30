@@ -1,0 +1,53 @@
+name: Build Windows (DLDBDL)
+on:
+  workflow_dispatch:
+env:
+  CHANNEL: dev
+  IS_GITHUB_ACTIONS: 1
+jobs:
+  windows:
+    name: windows-x64
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-flutter
+        with:
+          platform: windows
+          generated-code: true
+      - name: Prepare Windows core libs
+        shell: bash
+        run: make windows-libs
+      - name: Build portable zip
+        shell: bash
+        run: make windows-zip-release
+      - name: Build installer exe
+        shell: bash
+        continue-on-error: true
+        run: make windows-exe-release
+      - name: Collect packages
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path dist -Recurse | Select-Object FullName
+          New-Item -ItemType Directory -Path out -Force | Out-Null
+          $zip = Get-ChildItem -Path dist -Recurse -File -Filter *.zip | Select-Object -First 1
+          if (-not $zip) { throw "no portable zip under dist" }
+          Copy-Item $zip.FullName out/DLDBDL-Windows-Portable-x64.zip
+          $exe = Get-ChildItem -Path dist -Recurse -File -Filter *.exe | Select-Object -First 1
+          if ($exe) { Copy-Item $exe.FullName out/DLDBDL-Windows-Setup-x64.exe }
+          Get-ChildItem out
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: dldbdl-windows
+          path: out
+          compression-level: 0
+          if-no-files-found: error
+      - name: Upload to v6.1.2 release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v6.1.2 (Get-ChildItem out | ForEach-Object FullName) --repo $env:GITHUB_REPOSITORY --clobber
