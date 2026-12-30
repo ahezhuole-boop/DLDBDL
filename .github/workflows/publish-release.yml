@@ -1,0 +1,33 @@
+name: Publish Release Assets
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Actions run id holding dldbdl-android-apk artifact
+        required: true
+        default: "52569772131"
+      tag:
+        description: Release tag to upload assets to
+        required: true
+        default: "v6.1.2"
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dldbdl-android-apk
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apks
+      - name: List files
+        run: ls -lh apks
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.tag }}"             apks/DLDBDL-Android-arm64.apk             apks/DLDBDL-Android-universal.apk             --repo "${{ github.repository }}" --clobber
