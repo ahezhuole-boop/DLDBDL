@@ -6,6 +6,7 @@ import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/router/go_router/helper/active_breakpoint_notifier.dart';
 import 'package:hiddify/core/router/bottom_sheets/bottom_sheets_notifier.dart';
 import 'package:hiddify/features/account/account_card.dart';
+import 'package:hiddify/features/account/announcement_card.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/home/widget/connection_button.dart';
 import 'package:hiddify/features/home/widget/local_proxy_hint.dart';
@@ -150,6 +151,7 @@ class HomePage extends HookConsumerWidget {
                           MultiSliver(
                             children: [
                               const SliverToBoxAdapter(child: BrandCard()),
+                              const SliverToBoxAdapter(child: AnnouncementCard()),
                               const SliverToBoxAdapter(child: AccountCard()),
                               // const Gap(100),
                               switch (activeProfile) {

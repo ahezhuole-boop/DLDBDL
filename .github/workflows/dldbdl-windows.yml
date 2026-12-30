@@ -45,9 +45,9 @@ jobs:
           path: out
           compression-level: 0
           if-no-files-found: error
-      - name: Upload to v6.1.2 release
+      - name: Upload to v6.1.3 release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v6.1.2 (Get-ChildItem out | ForEach-Object FullName) --repo $env:GITHUB_REPOSITORY --clobber
+          gh release upload v6.1.3 (Get-ChildItem out | ForEach-Object FullName) --repo $env:GITHUB_REPOSITORY --clobber
