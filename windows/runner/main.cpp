@@ -53,8 +53,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // A launch at login (the Run key, the Startup folder shortcut or the MSIX startup task) can
   // find a copy that another of those entries already started. Showing that copy's window, as a
   // second launch by hand does, would undo a silent start, so this one just leaves.
-  if (wcsstr(command_line, L"--autostart") != nullptr &&
-      ::FindWindow(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Hiddify") != nullptr)
+  const bool autostart = wcsstr(command_line, L"--autostart") != nullptr;
+  if (autostart && ::FindWindow(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Hiddify") != nullptr)
   {
     return EXIT_SUCCESS;
   }
@@ -79,9 +79,30 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   HANDLE hMutexInstance = CreateMutex(NULL, TRUE, L"HiddifyMutex");
+  // read at once: any call after it may set another one
+  bool other_copy = GetLastError() == ERROR_ALREADY_EXISTS;
   HWND handle = FindWindowA(NULL, "Hiddify");
 
-  if (GetLastError() == ERROR_ALREADY_EXISTS)
+  // Another copy without a window of that title starts, and will have one, or quits: its window is gone at
+  // once, the process a few seconds later (WindowNotifier.exit). Once it has ended, this copy takes its place.
+  for (int waited = 0; other_copy && handle == NULL && waited < 20000; waited += 100)
+  {
+    const DWORD taken = ::WaitForSingleObject(hMutexInstance, 100);
+    if (taken == WAIT_OBJECT_0 || taken == WAIT_ABANDONED)
+    {
+      other_copy = false;
+      break;
+    }
+    handle = FindWindowA(NULL, "Hiddify");
+  }
+
+  // as above, for two of those entries at once: the other copy had no window yet when it was looked for
+  if (other_copy && autostart)
+  {
+    return EXIT_SUCCESS;
+  }
+
+  if (other_copy)
   {
     // Another copy took the mutex after this one looked for it (Explorer starts one copy per
     // file at once): hand the files to it, waiting for its window, or they are lost.

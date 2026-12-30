@@ -292,6 +292,7 @@
           "success": "Profil gespeichert"
         },
         "invalidUrl": "Ungültige URL",
+        "skippedLinks": "Nicht lesbare Konfigurationen: ${count}\n${reason}",
         "add": {
           "failure": "Profil konnte nicht hinzugefügt werden"
         },
@@ -1125,10 +1126,13 @@
         "prepareFailed": "Der Bericht konnte nicht vorbereitet werden. Gehen Sie zurück und versuchen Sie es erneut.",
         "uploading": "Wird hochgeladen…",
         "save": "Bericht speichern",
-        "saveDesktopMsg": "Wählen Sie, wo er abgelegt werden soll",
-        "saveMobileMsg": "Wählen Sie im Menü Save to Files oder Downloads",
+        "saveMsg": "Wählen Sie, wo er abgelegt werden soll",
         "openBot": "Öffnen Sie den Support-Bot und tippen Sie auf Start",
         "openBotButton": "Bot öffnen",
+        "sendToBot": "Senden Sie den Bericht an den Bot",
+        "sendToBotMsg": "Wählen Sie im Menü Telegram und dann den Bot",
+        "sendTelegram": "An Telegram senden",
+        "download": "Herunterladen",
         "openMail": "Öffnen Sie Ihre Mail-App",
         "openMailMsg": "Eine neue Nachricht an $address mit ausgefülltem Betreff",
         "openMailButton": "Mail öffnen",
@@ -1283,6 +1287,12 @@
     "errorDetails": "Fehlerdetails",
     "reconnect": "Neu verbinden",
     "reconnectMsg": "Verbindung wird neu aufgebaut, um Änderungen anzuwenden …",
+    "forwarding": {
+      "title": "IP-Weiterleitung in Windows blockiert das VPN",
+      "message": "Sie ist für „${adapter}“ eingeschaltet. Wenn Sie sie ausschalten, enden dort der mobile Hotspot und die Internetfreigabe. Hiddify schaltet sie beim Trennen wieder ein.",
+      "turnOff": "Ausschalten",
+      "failed": "Die IP-Weiterleitung konnte nicht ausgeschaltet werden. Schalten Sie den mobilen Hotspot in den Windows-Einstellungen aus und versuchen Sie es erneut."
+    },
     "health": {
       "title": "Verbindungsprüfung",
       "allGood": "Ihr Datenverkehr kommt durch",
@@ -1468,6 +1478,10 @@
       "missingPrivilegeMsg": "Der VPN-Modus kann nicht starten. Starten Sie die App als Administrator neu oder ändern Sie den Dienstmodus.",
       "tunAddressInUse": "Ein anderes VPN ist aktiv",
       "tunAddressInUseMsg": "Der VPN-Modus kann nicht starten. Schalten Sie das andere VPN aus oder ändern Sie den Dienstmodus.",
+      "portUnavailable": "Port ${port} ist nicht verfügbar",
+      "portUnavailableMsg": "Das System oder eine andere App verwendet ihn. Wählen Sie in den Einstellungen einen anderen Port.",
+      "portUnavailableOffer": "Das System oder eine andere App verwendet ihn. Hiddify kann stattdessen Port ${newPort} verwenden. Apps und Geräte, die Sie mit Port ${port} eingerichtet haben, benötigen den neuen.",
+      "usePort": "Port ${port} verwenden",
       "invalidConfigOptions": "Ungültige Konfigurationsoptionen",
       "invalidConfig": "Ungültige Konfiguration",
       "missingConfig": "Die Konfiguration dieses Profils fehlt. Aktualisieren Sie das Profil oder fügen Sie es erneut hinzu."

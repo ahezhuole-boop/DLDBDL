@@ -24,10 +24,10 @@ class CoreInterfaceMobile extends CoreInterface with InfraLogger {
   bool get killSwitchBySystem => PlatformUtils.isIOS;
 
   @override
-  Future<void> killSwitchChanged({required bool on, required bool allowLan}) async {
+  Future<void> killSwitchChanged({required bool on, required bool allowLan, required bool applePush}) async {
     if (!PlatformUtils.isIOS) return;
     try {
-      await methodChannel.invokeMethod<void>('set_kill_switch', {'on': on, 'allowLan': allowLan});
+      await methodChannel.invokeMethod<void>('set_kill_switch', {'on': on, 'allowLan': allowLan, 'applePush': applePush});
     } catch (error) {
       loggy.warning('kill switch: the VPN profile was not updated: $error');
     }
@@ -94,6 +94,7 @@ class CoreInterfaceMobile extends CoreInterface with InfraLogger {
   Future<void> dispose() async {
     await _nativeStatusSubscription?.cancel();
     _nativeStatusSubscription = null;
+    await Future.wait([?_fgChannel?.shutdown(), ?_bgChannel?.shutdown()]);
   }
 
   @override
@@ -110,25 +111,34 @@ class CoreInterfaceMobile extends CoreInterface with InfraLogger {
       await identityDirectory.delete(recursive: true);
     }
 
+    // Read again each time: the service and the widget's engine (home_widget_background.dart) write it
+    // too, and the save below must not put back a port they moved from. Before the status stream,
+    // whose first event may already tell another port.
+    final ports = _ports = await MobileCorePorts.load(directories.baseDir);
+
     // Created once. setup runs again on every resume, including the one right after the VPN
     // dialog closes; a replaced stream would leave a start that is waiting on it deaf.
     if (_nativeStatusSubscription == null) {
-      final status = statusChannel.receiveBroadcastStream().map(CoreStatus.fromEvent);
+      final status = statusChannel.receiveBroadcastStream().map((event) {
+        // before the status is passed on: who hears Started calls the core at once
+        _followServicePort(event);
+        return CoreStatus.fromEvent(event);
+      });
       final alerts = alertsChannel.receiveBroadcastStream().map(CoreStatus.fromEvent);
       final merged = ValueConnectableStream(Rx.merge([status, alerts])).autoConnect();
       _status = LastStream(merged);
       _nativeStatusSubscription = merged.listen(_managedStatus.add);
     }
 
-    final ports = _ports ??= await MobileCorePorts.load(directories.baseDir);
-    // An open port is this app's core only when this process set it up there: the core outlives
-    // the Flutter engine (resume, an Android activity made again), but not the process. Open in a
-    // new process, another program holds it, and its core would be taken for this app's.
-    var frontUp = await isPortOpen('127.0.0.1', ports.front);
-    if (frontUp && !ports.frontIsOurs) {
-      ports.front = await CorePorts.pick(MobileCorePorts.defaultFront);
-      frontUp = false;
-    }
+    // This app's core runs on its port only when this process set it up there: the core outlives the
+    // Flutter engine (resume, an Android activity made again), but not the process. It is closed in
+    // the background too, and another copy of Hiddify can take the port meanwhile, so an open port
+    // must also answer as this app's core.
+    final frontUp =
+        ports.frontIsOurs && await isPortOpen('127.0.0.1', ports.front) && await _frontAnswersAsOwn(ports.front);
+    // tried by listening: Android 17 drops a connection to another app's or profile's port, which
+    // then looks like nobody's
+    if (!frontUp && !await CorePorts.isFree(ports.front)) ports.front = await CorePorts.pick(MobileCorePorts.defaultFront);
 
     // Start the core first — the server certificate only exists after setup.
     if (!frontUp) {
@@ -182,6 +192,11 @@ class CoreInterfaceMobile extends CoreInterface with InfraLogger {
     } finally {
       unawaited(helloChannel.shutdown());
     }
+
+    // Before the clients are made: the options go to the VPN's core before a start does, and on
+    // Android 17 a call to another profile's port waits for minutes instead of being refused. A
+    // service that runs has its port already.
+    if (_managedStatus.value is CoreStopped) await _freeBackgroundPort();
 
     // setup runs again every time the app is resumed. The channels it replaces
     // used to stay open until their idle timeout, so each resume left one more
@@ -243,18 +258,27 @@ class CoreInterfaceMobile extends CoreInterface with InfraLogger {
   Future<CoreStatus> setupBackground(String path, String name) async {
     // Stop any previous VPN gRPC server. A stuck port is logged but start is
     // still attempted — Android waits out Stopping before the core's setup.
-    if (!await stop()) {
+    if (!await stop(byUser: false)) {
       loggy.warning('previous background core still closing; starting anyway');
     }
     await _freeBackgroundPort();
     _status.clean();
-    await methodChannel.invokeMethod('start', {
-      'path': path,
-      'name': name,
-      'grpcPort': portBack,
-      'startBg': true,
-      'debug': _debug,
-    });
+    try {
+      await methodChannel.invokeMethod('start', {
+        'path': path,
+        'name': name,
+        'grpcPort': portBack,
+        'startBg': true,
+        'debug': _debug,
+      });
+    } on PlatformException catch (e) {
+      // iOS did not take the VPN profile or did not start the tunnel, and says why
+      loggy.warning('the VPN was not started: ${e.code}: ${e.message}');
+      return CoreStatus.stopped(
+        alert: e.code == 'VPN_PERMISSION' ? CoreAlert.requestVPNPermission : CoreAlert.startService,
+        message: e.message,
+      );
+    }
     _startHangCheck?.cancel();
     _startHangCheck = Timer(_startHangCheckAfter, _checkForHang);
 
@@ -281,32 +305,65 @@ class CoreInterfaceMobile extends CoreInterface with InfraLogger {
     loggy.info('Waiting for starting core finished after ${DateTime.now().difference(waitingSince).inMilliseconds}ms');
 
     if (!await waitUntilPort(portBack, true, null)) {
-      await stopMethodChannel();
-      return const CoreStatus.stopped(alert: CoreAlert.startService, message: 'starting background core...');
+      await stopMethodChannel(byUser: false);
+      return const CoreStatus.stopped(
+        alert: CoreAlert.startService,
+        message: 'the VPN service started, but its core did not answer',
+      );
     }
 
     return const CoreStarted();
   }
 
-  /// Moves the VPN's core to a free port when another program holds its port. This app's own core,
+  /// Android's service, started without the app (the tile, the widget, always-on), moves its core
+  /// off a taken port by itself (bg/CorePorts.kt) and tells the port with its Started status.
+  void _followServicePort(dynamic event) {
+    final ports = _ports;
+    final port = event is Map ? event['grpcPort'] : null;
+    if (ports == null || port is! int || port == ports.back) return;
+    loggy.info('the service runs its core on port $port');
+    ports.back = port;
+    unawaited(ports.save());
+    // null: setup is still on its way, and makes the client with this port
+    if (_bgChannel != null) _replaceBackgroundClient();
+  }
+
+  void _replaceBackgroundClient() {
+    final previous = _bgChannel;
+    _bgChannel = ClientChannel(
+      '127.0.0.1',
+      port: portBack,
+      options: ChannelOptions(credentials: _credentials),
+    );
+    bgClient = CoreClient(_bgChannel!);
+    unawaited(previous?.shutdown());
+  }
+
+  /// Moves the VPN's core to a free port when another program holds its port, which is tried by
+  /// listening, as the core will: a holder that does not answer fails its start too. This app's own core,
   /// still closing after the stop just before, answers with this app's certificate and keeps the
   /// port: on Android it runs in this process and is set up again where it listens. The new port is
   /// saved before the start, so the platform service, a start by the system (Android's tile, iOS
   /// On-Demand) and the next launch find it.
   Future<void> _freeBackgroundPort() async {
     final ports = _ports;
-    if (ports == null || !await isPortOpen('127.0.0.1', ports.back)) return;
+    if (ports == null || await CorePorts.isFree(ports.back)) return;
     if (await _answersAsOwnCore(ports.back)) return;
     ports.back = await CorePorts.pick(MobileCorePorts.defaultBack);
     await ports.save();
-    final previous = _bgChannel;
-    _bgChannel = ClientChannel(
-      '127.0.0.1',
-      port: ports.back,
-      options: ChannelOptions(credentials: _credentials),
-    );
-    bgClient = CoreClient(_bgChannel!);
-    unawaited(previous?.shutdown());
+    if (_bgChannel != null) _replaceBackgroundClient();
+  }
+
+  /// Whether the app's core this process set up still listens on [port], and not another program.
+  Future<bool> _frontAnswersAsOwn(int port) async {
+    if (!_useMtls) return true; // nothing tells them apart
+    try {
+      _credentials = await _buildCredentials();
+    } catch (e) {
+      loggy.warning('credentials of the running core: $e');
+      return false;
+    }
+    return _answersAsOwnCore(port);
   }
 
   /// Whether the server on [port] accepts this app's credentials: with mTLS, only a core of this
@@ -329,7 +386,7 @@ class CoreInterfaceMobile extends CoreInterface with InfraLogger {
   }
 
   @override
-  Future<bool> stop() async {
+  Future<bool> stop({required bool byUser}) async {
     // Always ask the platform to stop: on iOS the tunnel can be up while the
     // extension gRPC port is unreachable (new app process / mTLS key), and
     // skipping disconnect left the VPN stuck in Settings.
@@ -340,7 +397,7 @@ class CoreInterfaceMobile extends CoreInterface with InfraLogger {
     final began = DateTime.now();
     final slow = Timer(_hangCheckAfter, _checkForHang);
     try {
-      await stopMethodChannel();
+      await stopMethodChannel(byUser: byUser);
       if (!await isPortOpen('127.0.0.1', portBack)) {
         _isBgClientAvailable = false;
         return true;
@@ -369,8 +426,10 @@ class CoreInterfaceMobile extends CoreInterface with InfraLogger {
     }
   }
 
-  Future stopMethodChannel() async {
-    await methodChannel.invokeMethod('stop');
+  /// When the stop is not the user's, Android keeps the kill switch's block, and iOS keeps On-Demand if the
+  /// tunnel is already down.
+  Future stopMethodChannel({required bool byUser}) async {
+    await methodChannel.invokeMethod('stop', {'byUser': byUser});
   }
 
   @override

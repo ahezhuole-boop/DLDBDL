@@ -178,6 +178,7 @@
         "untested": "test edilecek…",
         "modeTop": "İlk $keep",
         "modeWorking": "Yalnızca çalışanlar",
+        "modeWorkingMax": "Çalışanlar · en fazla $n",
         "modeChosen": "Seçimleriniz",
         "onlyAnswer": "İlk $keep · yalnızca $n yanıt veriyor",
         "working": "çalışıyor",
@@ -188,6 +189,11 @@
         "failed": "Hız testi başlatılamadı",
         "hint": "Dokun: yükleme hızı · Basılı tut: indirme hızı",
         "hintBoth": "Dokun: iki hız · Basılı tut: indirme hızı"
+      },
+      "speedCheck": {
+        "title": "Otomatik hız denetimi",
+        "passed": "${seconds} sn içinde geçti",
+        "failed": "Başarısız"
       },
       "speedTest": {
         "title": "Hız testi",
@@ -212,7 +218,10 @@
         "cleared": "Temizlendi",
         "which": "Hangi proxy'ler",
         "shown": "Gösterilen ($n)",
-        "chosen": "Seçilen ($n)"
+        "chosen": "Seçilen ($n)",
+        "untested": "Test edilmeyen ($n)",
+        "parallel": "Aynı anda proxy sayısı",
+        "parallelNote": "Birkaçını aynı anda test etmek daha hızlıdır, ancak internetinizi paylaşırlar ve her biri daha düşük hız gösterir. En doğru sonuç tek tek testtedir."
       },
       "single": {
         "share": "Paylaş",
@@ -290,6 +299,7 @@
         "clipboardTip": "Bağlantı, yapılandırma veya QR kod görüntüsü · $shortcut",
         "fileTip": "Profil dosyası veya QR kod görüntüsü",
         "screenTip": "Ekranda bir QR kod seçin",
+        "clipboardNoText": "Önce bir bağlantı veya yapılandırma kopyalayın",
         "clipboardEmpty": "Önce bir bağlantı, yapılandırma veya QR kod görüntüsü kopyalayın",
         "fileEmpty": "Bu dosyada profil veya QR kod yok"
       },
@@ -318,6 +328,7 @@
           "success": "Profil kaydedildi"
         },
         "invalidUrl": "Geçersiz URL",
+        "skippedLinks": "Okunamayan yapılandırmalar: ${count}\n${reason}",
         "add": {
           "failure": "Profil eklenemedi"
         },
@@ -376,22 +387,20 @@
         "adminPreferenceAskEachTime": "Her seferinde sor",
         "adminPreferencePreferAdmin": "Her zaman yönetici izni kullan",
         "adminPreferencePreferNoAdmin": "Her zaman yönetici izni olmadan devam et",
-        "adminPreferenceReset": "Yönetici izni için her seferinde sor"
+        "adminPreferenceReset": "Yönetici izni için her seferinde sor",
+        "chainAppSetting": "Uygulama ayarı ($value)",
+        "chainProfileDefault": "Profil varsayılanı ($value)"
       },
       "filter": {
-        "title": "Filtre",
-        "subtitle": "Her abonelik güncellemesinden sonra uygulanır",
         "keepNames": "Yalnızca eşleşen adlar",
         "dropNames": "Eşleşen adları kaldır",
         "namesHint": "Her satıra bir tane: metin veya düzenli ifade",
-        "protocols": "Protokoller",
-        "countries": "Ülkeler (addaki bayrağa göre)",
         "onlyThese": "Yalnızca bunlar",
         "removeThese": "Bunları kaldır",
-        "dropInsecure": "Güvensiz proxy'leri kaldır",
-        "dropDuplicates": "Yinelenenleri kaldır",
-        "dropDuplicatesHint": "Başka adla aynı proxy",
-        "noneLeft": "Filtre hiç proxy bırakmazsa hepsi kullanılır."
+        "noneLeft": "Filtre hiç proxy bırakmazsa hepsi kullanılır.",
+        "noneLeftNow": "Filtre hiç proxy bırakmıyor, bu yüzden hepsi kullanılıyor.",
+        "filteredOut": "Filtrelendi",
+        "filteredOutCount": "Filtrelenen: $count / $total. Bunlar profilde kalır ama kullanılmaz."
       }
     },
     "logs": {
@@ -460,11 +469,16 @@
         "enableAnalytics": "Analizi aç",
         "enableAnalyticsMsg": "Uygulamayı iyileştirmeye yardımcı olmak için cihazınızdan analiz ve kilitlenme raporları gönderin",
         "dynamicNotification": "Hızı bildirimde göster",
+        "externalControl": "Diğer uygulamalardan kontrol",
+        "externalControlMsg": "Kısayollar, Tasker ve diğer uygulamalar VPN’i bağlayıp kesebilir. Kapalıyken yalnızca Hiddify’ı açarlar.",
         "hapticFeedback": "Dokunsal geri bildirim",
         "alwaysOnVpn": "Her zaman açık VPN",
         "actionAtClosing": "Pencere kapatılırken",
         "autoStart": "Oturum açılışında başlat",
+        "autoStartMsg": "Çıktığınızda bağlıysa yeniden bağlanır",
         "silentStart": "Simge durumunda başlat",
+        "trayModeLetter": "Modu tepsi simgesinde göster",
+        "trayModeLetterMsg": "Bağlıyken küçük bir harf modu gösterir: VPN için V, proxy için P, sistem proxy'si için S, yönlendirici için R",
         "ignoreBatteryOptimizations": "Pil optimizasyonunu kapat",
         "ignoreBatteryOptimizationsMsg": "Optimum VPN performansı için kısıtlamaları kaldırın",
         "memoryLimit": "Bellek sınırı",
@@ -656,16 +670,20 @@
         },
         "resolveDestination": "Hedefi çözümle",
         "ipv6Route": "IPv6",
+        "combineNetworks": "İnternet bağlantılarını birleştir",
+        "combineNetworksHint": "Proxy'lerinize ulaşmak için Wi-Fi, mobil veri ve Ethernet'i aynı anda kullanır. Wi-Fi bağlıyken de mobil veri harcar.",
         "ipv6RouteHelpTitle": "IPv6 neden kapalı?",
         "ipv6RouteTurnOnTitle": "IPv6 açılsın mı?",
         "ipv6RouteTurnOn": "Aç",
         "defaultOutbound": "Diğer trafik",
-        "defaultOutboundHelp": "Yukarıdaki hiçbir kurala uymayan trafiğin nereye gideceği.\n\nProxy onu sunucunuz üzerinden gönderir. Doğrudan onu proxy olmadan gönderir; böylece proxy'yi yalnızca kurallarınızın proxy'ye gönderdiği trafik kullanır.\n\nProxy'yi yalnızca birkaç uygulama için kullanmak için \"Eşleşirse giden\" ayarı Proxy olan ve uygulamaların işlem adlarını içeren bir kural ekleyin, sonra bunu Doğrudan yapın. Adlar yine sunucunuz üzerinden çözülür.",
+        "defaultOutboundHelp": "Yukarıdaki hiçbir kurala uymayan trafiğin nereye gideceği.\n\nProxy onu sunucunuz üzerinden gönderir. Doğrudan onu proxy olmadan gönderir; böylece proxy'yi yalnızca kurallarınızın proxy'ye gönderdiği trafik kullanır. Engelle onu reddeder; böylece yalnızca kurallarınızın proxy'ye veya doğrudan gönderdiği trafik bağlanabilir.\n\nProxy'yi yalnızca birkaç uygulama için kullanmak için \"Eşleşirse giden\" ayarı Proxy olan ve uygulamaların işlem adlarını içeren bir kural ekleyin, sonra bunu Doğrudan yapın. Adlar yine sunucunuz üzerinden çözülür.",
         "defaultOutboundModes": {
           "proxy": "Proxy",
           "direct": "Doğrudan",
+          "block": "Engelle",
           "proxyDescription": "Hiçbir kurala uymayan trafik proxy'den geçer",
-          "directDescription": "Proxy'yi yalnızca kurallarınızın gönderdiği trafik kullanır"
+          "directDescription": "Proxy'yi yalnızca kurallarınızın gönderdiği trafik kullanır",
+          "blockDescription": "Hiçbir kurala uymayan trafik engellenir"
         },
         "ipv6RouteHelp": "Çoğu proxy'nin çıkışında IPv6 yoktur.\n\nProxy'nin taşıyamadığı bir bağlantı açıldıktan hemen sonra kopar ve tarayıcılar onu IPv4 ile yeniden denemez; bu yüzden Google ve YouTube yüklenmez.\n\nAçıkken her proxy, bağlantı testinde bir kez denetlenir. IPv6 yalnızca onu taşıyan bir proxy üzerinden kullanılır; geri kalan her şey fark edilmeden IPv4 ile gider.\n\nIPv6 her zaman VPN'in içinden geçer, hiçbir zaman dışından değil.",
         "ipv6Modes": {
@@ -680,6 +698,8 @@
       "dns": {
         "title": "DNS",
         "remoteDns": "Uzak DNS",
+        "remoteDnsOnly": "Yalnızca uzak DNS’inizi kullan",
+        "remoteDnsOnlySubtitle": "Proxy üzerinden açılan siteler için yedek DNS sunucusu kullanılmaz. Sizinki yanıt vermezse bu siteler açılmaz.",
         "remoteDnsDomainStrategy": "Uzak DNS alan adı stratejisi",
         "directDns": "Giden sunucu çözümleyicisi (doğrudan)",
         "directDnsDomainStrategy": "Giden alan adı stratejisi",
@@ -715,6 +735,7 @@
           "system": "Sistem",
           "gvisor": "gVisor"
         },
+        "tunNotWithKillSwitch": "Sistem ve Karışık, kill switch ile çalışmaz",
         "mixedPort": "Proxy portu (SOCKS5/4, HTTP)",
         "tproxyPort": "Şeffaf proxy portu",
         "directPort": "Direct portu",
@@ -725,6 +746,8 @@
         "closedInVpn": "VPN modunda kapalı, paylaşılmadıkça",
         "proxySecret": "Proxy parolası",
         "noSecret": "Parola yok: porta erişen her uygulama veya cihaz kullanabilir",
+        "vpnNeedsSecret": "VPN modunda paylaşmak için bir proxy parolası belirleyin",
+        "killSwitchBlocksLan": "Kill switch yerel ağı engelliyor. Paylaşmak için orada izin verin",
         "generateSecret": "Yeni oluştur",
         "removeSecret": "Parola kaldırılsın mı?",
         "removeSecretMsg": "Parola olmadan bu cihazdaki her uygulama ve paylaşım açıkken ağdaki her cihaz proxy'yi kullanıcı adı ve parola olmadan kullanabilir. Riski size aittir.",
@@ -793,7 +816,8 @@
             "msg": "Ana profiliniz güvenilir olmasa bile verilerinizi gizli tutmak için ekstra bir kalkan ekler"
           },
           "mainProfile": {
-            "title": "Ana profil"
+            "title": "Ana profil",
+            "ownChain": "Bu profilin kendi ayarı var"
           },
           "unblocker": {
             "title": "Engel kaldırıcı",
@@ -1158,6 +1182,21 @@
       "notEncrypted": "Günlükler şifrelenmedi",
       "title": "Hiddify geçen sefer çöktü",
       "msg": "Düzeltebilmemiz için rapor gönderin. Günlükler de eklenir.",
+      "closedByDeviceTitle": "Cihazınız Hiddify’ı kapattı",
+      "closedByDeviceMsg": "VPN durdu, ancak bu bir çökme değildi. Açık kalması için Hiddify’da pil tasarrufunu kapatın ve telefonunuzda varsa otomatik başlatmaya izin verin.",
+      "closedByDeviceSteps": {
+        "msg": "VPN de durdu. Bu bir çökme değildi. Açık kalmasına yardımcı olmak için:",
+        "recents": "Son uygulamalarda tutun",
+        "recentsMsg": "Hiddify’ı kaydırarak kapatmayın veya orada kilitleyin.",
+        "battery": "Pil",
+        "batteryMsg": "Hiddify’ın sınırsız çalışmasına izin verin.",
+        "batteryButton": "Optimizasyonu kapat",
+        "autostart": "Otomatik başlatma",
+        "autostartMsg": "Telefonunuzda bu ayar varsa izin verin.",
+        "appSettings": "Uygulama ayarlarını aç",
+        "sendReport": "Rapor gönder",
+        "dontShowAgain": "Bir daha gösterme"
+      },
       "sendHiddify": "Hiddify'a gönder",
       "sendHiddifyMsg": "Uygulama raporu kendisi yükler",
       "sent": "Rapor gönderildi. Teşekkürler!",
@@ -1175,10 +1214,13 @@
         "prepareFailed": "Rapor hazırlanamadı. Geri dönüp tekrar deneyin.",
         "uploading": "Yükleniyor…",
         "save": "Raporu kaydedin",
-        "saveDesktopMsg": "Nerede saklayacağınızı seçin",
-        "saveMobileMsg": "Menüden Save to Files veya Downloads'u seçin",
+        "saveMsg": "Nerede saklayacağınızı seçin",
         "openBot": "Destek botunu açıp Start'a dokunun",
         "openBotButton": "Botu aç",
+        "sendToBot": "Raporu bota gönderin",
+        "sendToBotMsg": "Menüden Telegram'ı, ardından botu seçin",
+        "sendTelegram": "Telegram'a gönder",
+        "download": "İndir",
         "openMail": "E-posta uygulamanızı açın",
         "openMailMsg": "Konusu doldurulmuş, $address adresine yeni bir ileti",
         "openMailButton": "E-postayı aç",
@@ -1231,10 +1273,13 @@
       "pickByHand": "Proxy'leri kendiniz seçin",
       "region": "Bölge",
       "anyRegion": "Herhangi bir bölge",
+      "sameCountry": "Çıkış, sunucunun ülkesinde",
+      "sameCountryHint": "Sunucusu ve çıkışı farklı ülkelerde olan proxy'leri ve CDN arkasındaki bazılarını dışarıda bırakır",
       "keepAnswering": "Çalışanları tut",
       "keepingAnswering": "Yalnızca çalışanlar çalışır",
       "answering": "Çalışan",
       "everyOne": "Tümü",
+      "keepingFirst": "Çalışan ilk $n proxy açık kalır, diğerleri durur",
       "quick": "Hızlı test",
       "quickHint": "En hızlılar bulunur bulunmaz durur",
       "quickHelp": "Ne yapar?",
@@ -1262,6 +1307,9 @@
       "wake": "Test için hepsini çalıştır",
       "offline": "Ping'lerini görmek ve test etmek için bağlanın.",
       "offlineTitle": "Bağlı değil",
+      "otherProfileTitle": "Etkin profil değil",
+      "otherProfile": "Başka bir profil etkin. Ping'i görmek için buna geçip bağlanın.",
+      "switchProfile": "Geç",
       "shown": "$n gösteriliyor",
       "noMatch": "Eşleşen proxy yok",
       "chosenHint": "Seçmek için yukarıdan bir proxy'ye dokunun",
@@ -1333,6 +1381,12 @@
     "errorDetails": "Hata ayrıntıları",
     "reconnect": "Yeniden bağlan",
     "reconnectMsg": "Değişiklikleri uygulamak için yeniden bağlanılıyor…",
+    "forwarding": {
+      "title": "Windows’taki IP iletme VPN’i engelliyor",
+      "message": "“${adapter}” için açık. Kapatırsanız bu bağdaştırıcıdaki mobil etkin nokta ve internet paylaşımı durur. Bağlantıyı kestiğinizde Hiddify yeniden açar.",
+      "turnOff": "Kapat",
+      "failed": "IP iletme kapatılamadı. Windows Ayarları’nda mobil etkin noktayı kapatıp yeniden deneyin."
+    },
     "health": {
       "title": "Bağlantı kontrolü",
       "allGood": "Trafiğiniz geçiyor",
@@ -1518,6 +1572,10 @@
       "missingPrivilegeMsg": "VPN modu başlatılamıyor. Uygulamayı yönetici olarak yeniden başlatın veya servis modunu değiştirin.",
       "tunAddressInUse": "Başka bir VPN etkin",
       "tunAddressInUseMsg": "VPN modu başlatılamıyor. Diğer VPN'i kapatın veya servis modunu değiştirin.",
+      "portUnavailable": "${port} numaralı bağlantı noktası kullanılamıyor",
+      "portUnavailableMsg": "Sistem veya başka bir uygulama onu kullanıyor. Ayarlardan başka bir bağlantı noktası seçin.",
+      "portUnavailableOffer": "Sistem veya başka bir uygulama onu kullanıyor. Hiddify bunun yerine ${newPort} numaralı bağlantı noktasını kullanabilir. ${port} ile ayarladığınız uygulama ve cihazlara yeni numarayı girmeniz gerekir.",
+      "usePort": "${port} numarasını kullan",
       "invalidConfigOptions": "Geçersiz yapılandırma seçenekleri",
       "invalidConfig": "Geçersiz yapılandırma",
       "missingConfig": "Bu profilin yapılandırması eksik. Profili güncelleyin veya yeniden ekleyin."

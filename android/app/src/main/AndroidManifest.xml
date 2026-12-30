@@ -152,15 +152,6 @@
             </intent-filter>
         </activity>
 
-        <!-- home_widget: runs the widget's setting buttons, profile pick and subscription update
-             without the app (HomeWidget.background, home_widget_background.dart) -->
-        <receiver
-            android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="es.antonborri.home_widget.action.BACKGROUND" />
-            </intent-filter>
-        </receiver>
         <!-- The home screen widget, in four sizes (HomeWidget.kt): 4x1, 2x2, 4x2 and 4x4. They
              update only when the app or the VPN service tells them to. -->
         <!-- 4x1 -->
@@ -248,6 +239,16 @@
                 android:name="android.service.quicksettings.TOGGLEABLE_TILE"
                 android:value="true" />
         </service>
+        <!-- Only the system sends these two; the VPN comes back when it was on (BootReceiver.kt). -->
+        <receiver
+            android:name=".bg.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".bg.VPNService"
             android:exported="false"
@@ -275,5 +276,11 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- OpenGL instead of Vulkan, until the Flutter in use has flutter/flutter#196902: with Vulkan,
+             closing the app's window can abort the process, and the VPN with it (docs/platforms.md).
+             ImpellerBackend=opengles is ignored in release builds; this one is not. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
     </application>
 </manifest>

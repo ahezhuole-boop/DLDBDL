@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:hiddify/features/connection/data/connection_repository.dart' show withChainProfileContentFrom;
+import 'package:hiddify/singbox/model/singbox_config_option.dart';
 import 'package:hiddify/core/db/db.dart';
 
 import 'package:hiddify/core/utils/exception_handler.dart';
@@ -18,15 +20,25 @@ import 'package:hiddify/features/profile/model/profile_entity.dart';
 import 'package:hiddify/features/profile/model/profile_failure.dart';
 import 'package:hiddify/features/profile/model/profile_sort_enum.dart';
 import 'package:hiddify/features/profile/model/received_subscription.dart';
+import 'package:hiddify/features/profile/model/skipped_links.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/hiddifycore/hiddify_core_service.dart';
 import 'package:hiddify/utils/custom_loggers.dart';
 import 'package:hiddify/utils/idna.dart';
+import 'package:hiddify/utils/link_parsers.dart';
 import 'package:uuid/uuid.dart';
 
 /// Asks the user what to do with a link they add that is already the profile [existing]; null when they
 /// cancelled, and nothing is added.
 typedef DuplicateProfileCallback = Future<DuplicateProfileChoice?> Function(ProfileEntity existing);
+
+/// Completes the content of a subscription being added with what only the user can give, such as the user name and
+/// password of its VPN server; returns it as it is when there is nothing to ask.
+typedef CompleteContentCallback = Future<String> Function(String content);
+
+/// Asks the user for the password a downloaded subscription is locked with; [wrong] when the one they just gave did
+/// not open it. Null when they cancelled.
+typedef OpeningPasswordCallback = Future<String?> Function({required bool wrong});
 
 abstract interface class ProfileRepository {
   TaskEither<ProfileFailure, Unit> init();
@@ -41,6 +53,9 @@ abstract interface class ProfileRepository {
   /// Saves the user's choices for the profile, without reading its configs again.
   TaskEither<ProfileFailure, Unit> setUserOverride(String id, UserOverride userOverride);
   TaskEither<ProfileFailure, Unit> deleteById(String id, bool isActive);
+
+  /// The active profile as the database has it now; a watched one may still be the one before a change.
+  TaskEither<ProfileFailure, ProfileEntity?> getActiveProfile();
   Stream<Either<ProfileFailure, ProfileEntity?>> watchActiveProfile();
   Stream<Either<ProfileFailure, bool>> watchHasAnyProfile();
   Stream<Either<ProfileFailure, List<ProfileEntity>>> watchAll({
@@ -50,12 +65,18 @@ abstract interface class ProfileRepository {
 
   /// Adds the profile at [url], or updates it when one with that URL exists, or the one with id [profileId] when
   /// given: two profiles may share a link, and an update must reach the one it is for. With [activate] (the user
-  /// adding a profile, not an update), an existing one becomes the active profile, as a new one does; when
+  /// adding a profile, not an update), it becomes the active profile, new or existing; without, the active one stays; when
   /// [onDuplicate] is given, the user is asked first whether to use it or to add a copy of it, a new profile.
   /// [onRetry] is told when a failed download is tried again. [replaces] is the link [url] stands for now, such as
   /// the same one without the credentials its server asks for: a profile with that link is updated from [url], in
   /// place of a second profile being added, and takes [url] when that update succeeds; it keeps its own link when
   /// it fails. A profile updated by [profileId] takes [url] the same way.
+  /// [onSkipped] is told when some links of the subscription could not be read and are not in the profile.
+  /// [completeContent] is given the downloaded content of a new profile before the core reads it. An update does not
+  /// call it: it keeps what the user gave the profile before.
+  /// [askPassword] is asked when the content is locked with a password, and the one the profile keeps does not open it.
+  /// The one that opens it is kept with the profile ([UserOverride.openingPassword]), for its next updates; without
+  /// [askPassword] (an update nobody attends), or when the user cancels, a locked content is a failure.
   TaskEither<ProfileFailure, Unit> upsertRemote(
     String url, {
     String? replaces,
@@ -65,12 +86,26 @@ abstract interface class ProfileRepository {
     String? profileId,
     DuplicateProfileCallback? onDuplicate,
     DownloadRetryCallback? onRetry,
+    SkippedLinksCallback? onSkipped,
+    CompleteContentCallback? completeContent,
+    OpeningPasswordCallback? askPassword,
   });
 
   /// Adds [content] as a local profile; returns its id.
-  TaskEither<ProfileFailure, String> addLocal(String content, {UserOverride? userOverride});
+  TaskEither<ProfileFailure, String> addLocal(
+    String content, {
+    UserOverride? userOverride,
+    SkippedLinksCallback? onSkipped,
+  });
   TaskEither<ProfileFailure, Unit> offlineUpdate(ProfileEntity nProfile, String nContent);
-  TaskEither<ProfileFailure, Unit> validateConfig(String path, String tempPath, String? profileOverride, bool debug);
+  TaskEither<ProfileFailure, Unit> validateConfig(
+    String path,
+    String tempPath,
+    String? profileOverride,
+    bool debug, {
+    String? password,
+    SkippedLinksCallback? onSkipped,
+  });
   TaskEither<ProfileFailure, String> generateConfig(String id);
   TaskEither<ProfileFailure, String> getRawConfig(String id);
 }
@@ -126,9 +161,11 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
   @override
   TaskEither<ProfileFailure, Unit> setAsActive(String id) {
     return TaskEither.tryCatch(() async {
+      // an edit of a profile that was deleted meanwhile does nothing
+      if (await _profileDataSource.getById(id) == null) throw const ProfileFailure.notFound();
       await _profileDataSource.edit(id, const ProfileEntriesCompanion(active: Value(true)));
       return unit;
-    }, ProfileUnexpectedFailure.new);
+    }, (error, stackTrace) => error is ProfileFailure ? error : ProfileFailure.unexpected(error, stackTrace));
   }
 
   @override
@@ -159,11 +196,18 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
   TaskEither<ProfileFailure, Unit> deleteById(String id, bool isActive) {
     return TaskEither.tryCatch(() async {
       await _profileDataSource.deleteById(id, isActive);
-      await _profilePathResolver.file(id).delete();
+      final file = _profilePathResolver.file(id);
+      if (await file.exists()) await file.delete(); // gone already is deleted too
       await _ovpnTrust.delete(id);
       return unit;
     }, ProfileUnexpectedFailure.new);
   }
+
+  @override
+  TaskEither<ProfileFailure, ProfileEntity?> getActiveProfile() => TaskEither.tryCatch(
+    () => _profileDataSource.getActiveProfile().then((value) => value?.toEntity()),
+    ProfileUnexpectedFailure.new,
+  );
 
   @override
   Stream<Either<ProfileFailure, ProfileEntity?>> watchActiveProfile() {
@@ -216,6 +260,9 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
     String? profileId,
     DuplicateProfileCallback? onDuplicate,
     DownloadRetryCallback? onRetry,
+    SkippedLinksCallback? onSkipped,
+    CompleteContentCallback? completeContent,
+    OpeningPasswordCallback? askPassword,
   }) =>
       TaskEither.tryCatch(() async {
         // every way in (typed, pasted, a deep link) stores and fetches the host in ASCII (#2720)
@@ -281,7 +328,10 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
         final TaskEither<ProfileFailure, Unit> task;
         if (profEntity != null && profEntity is RemoteProfileEntity) {
           // Update
-          final remote = userOverride != null ? profEntity.copyWith(userOverride: userOverride) : profEntity;
+          final read = profEntity;
+          final remote = userOverride != null
+              ? profEntity.copyWith(userOverride: _withGiven(profEntity.userOverride, userOverride))
+              : profEntity;
           task = _profileParser
               .updateRemote(
                 rp: remote,
@@ -297,28 +347,36 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
                 // so a failure leaves the stored config and the profile's row as they were
                 (profEntity) => _storedConfig(file).flatMap(
                   (before) =>
-                      validateConfig(
+                      _validateOpening(
                             stagedFile.path,
                             tempFile.path,
                             ProfileParser.profileOverrideHelper(profile: profEntity),
-                            false,
+                            kept: read.userOverride?.openingPassword,
+                            ask: askPassword,
+                            onSkipped: onSkipped,
                           )
                           .mapLeft((failure) => _withReceived(failure, received))
-                          .flatMap((_) => _keepOvpnUserEdits(id, stagedFile, before))
+                          .flatMap((password) => _keepOvpnUserEdits(id, stagedFile, before).map((_) => password))
                           .flatMap(
-                            (_) => TaskEither.tryCatch(() async {
+                            (password) => TaskEither.tryCatch(() async {
                               await stagedFile.rename(file.path);
-                              return unit;
+                              return password;
                             }, ProfileFailure.unexpected),
                           )
-                          .flatMap((_) => _markServerless(profEntity, file))
                           .flatMap(
-                            (profEntity) => TaskEither.tryCatch(() async {
+                            (password) => _markServerless(profEntity, file).map((profEntity) => (profEntity, password)),
+                          )
+                          .flatMap(
+                            (checked) => TaskEither.tryCatch(() async {
+                              final (profEntity, password) = checked;
                               // the download with the new link succeeded: the profile keeps it
                               if (takesLink) {
                                 await _profileDataSource.edit(id, ProfileEntriesCompanion(url: Value(remote.url)));
                               }
-                              await _profileDataSource.edit(id, profEntity);
+                              await _profileDataSource.edit(
+                                id,
+                                await _keepingChanges(read, profEntity, userOverride, password),
+                              );
                               return unit;
                             }, ProfileFailure.unexpected),
                           ),
@@ -336,19 +394,30 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
                 onRetry: onRetry,
                 onReceived: (r) => received = r,
               )
+              .flatMap((profEntity) => _completeContent(tempFile, completeContent).map((_) => profEntity))
               .flatMap(
                 (profEntity) =>
-                    validateConfig(
+                    _validateOpening(
                           file.path,
                           tempFile.path,
                           ProfileParser.profileOverrideHelper(profile: profEntity),
-                          false,
+                          ask: askPassword,
+                          onSkipped: onSkipped,
                         )
                         .mapLeft((failure) => _withReceived(failure, received))
-                        .flatMap((_) => _markServerless(profEntity, file))
+                        .flatMap(
+                          (password) => _markServerless(
+                            password == null
+                                ? profEntity
+                                : profEntity.copyWith(userOverride: Value(_withPassword(userOverride, password).toStr())),
+                            file,
+                          ),
+                        )
                         .flatMap(
                           (profEntity) => TaskEither.tryCatch(() async {
-                            await _profileDataSource.insert(profEntity);
+                            await _profileDataSource.insert(
+                              activate ? profEntity : profEntity.copyWith(active: const Value(false)),
+                            );
                             return unit;
                           }, ProfileFailure.unexpected),
                         ),
@@ -366,7 +435,11 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
       });
 
   @override
-  TaskEither<ProfileFailure, String> addLocal(String content, {UserOverride? userOverride}) =>
+  TaskEither<ProfileFailure, String> addLocal(
+    String content, {
+    UserOverride? userOverride,
+    SkippedLinksCallback? onSkipped,
+  }) =>
       TaskEither.tryCatch(() async {
         final id = const Uuid().v4();
         final file = _profilePathResolver.file(id);
@@ -382,6 +455,7 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
                           tempFile.path,
                           ProfileParser.profileOverrideHelper(profile: profEntity),
                           false,
+                          onSkipped: onSkipped,
                         )
                         .mapLeft((failure) => _withReceived(failure, ReceivedSubscription.text(content)))
                         .flatMap((_) => _markServerless(profEntity, file))
@@ -430,7 +504,13 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
                             .flatMap((_) => _markServerless(profEntity, file))
                             .flatMap(
                               (profEntity) => TaskEither.tryCatch(() async {
-                                await _profileDataSource.edit(id, profEntity);
+                                // nothing was downloaded: a subscription is as old as it was
+                                await _profileDataSource.edit(
+                                  id,
+                                  oProfile is RemoteProfileEntity
+                                      ? profEntity.copyWith(lastUpdate: const Value.absent())
+                                      : profEntity,
+                                );
                                 return unit;
                               }, ProfileFailure.unexpected),
                             ),
@@ -445,6 +525,80 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
           }
         });
       });
+
+  /// [stored] with what the user gave while adding a link that is a profile already: a name, and how often it
+  /// is updated. What they chose for the profile before (its filter, keep top, ...) stays.
+  static UserOverride _withGiven(UserOverride? stored, UserOverride given) {
+    final override = stored ?? const UserOverride();
+    return override.copyWith(
+      name: given.name ?? override.name,
+      updateInterval: given.updateInterval ?? override.updateInterval,
+      isAutoUpdateDisable:
+          given.isAutoUpdateDisable || (given.updateInterval == null && override.isAutoUpdateDisable),
+    );
+  }
+
+  static UserOverride _withPassword(UserOverride? override, String password) =>
+      (override ?? const UserOverride()).copyWith(openingPassword: password);
+
+  /// [validateConfig] of a downloaded content. While it is locked with a password that [kept], the one the profile
+  /// keeps, does not open, [ask]s the user for it; ends with the password they gave, null when none was needed.
+  TaskEither<ProfileFailure, String?> _validateOpening(
+    String path,
+    String tempPath,
+    String? profileOverride, {
+    String? kept,
+    OpeningPasswordCallback? ask,
+    SkippedLinksCallback? onSkipped,
+  }) => TaskEither(() async {
+    String? given;
+    while (true) {
+      final result = await validateConfig(
+        path,
+        tempPath,
+        profileOverride,
+        false,
+        password: given ?? kept,
+        onSkipped: onSkipped,
+      ).run();
+      final failure = result.getLeft().toNullable();
+      if (failure is! ProfileInvalidConfigFailure || !failure.needPassword || ask == null) {
+        return result.map((_) => given);
+      }
+      final password = await ask(wrong: given != null);
+      if (password == null) return left(failure);
+      given = password;
+    }
+  });
+
+  /// [updated], what an update saves for the profile that was [read] before its download. The download can take
+  /// a minute: what the user changed on the profile meanwhile stays. [password] opened the content, when the user
+  /// was asked for it.
+  Future<ProfileEntriesCompanion> _keepingChanges(
+    ProfileEntity read,
+    ProfileEntriesCompanion updated,
+    UserOverride? given,
+    String? password,
+  ) async {
+    final now = (await _profileDataSource.getById(read.id))?.toEntity();
+    final renamed = now != null && now.name != read.name;
+    var override = given == null ? null : _withGiven(now?.userOverride, given);
+    if (password != null) override = _withPassword(override ?? now?.userOverride, password);
+    return updated.copyWith(
+      name: renamed ? const Value.absent() : updated.name,
+      userOverride: override == null ? const Value.absent() : Value(override.toStr()),
+    );
+  }
+
+  /// The content just downloaded to [tempFile], decoded when it is base64, as [complete] returns it.
+  static TaskEither<ProfileFailure, Unit> _completeContent(File tempFile, CompleteContentCallback? complete) =>
+      TaskEither.tryCatch(() async {
+        if (complete == null) return unit;
+        final content = safeDecodeBase64((await tempFile.readAsString()).trim());
+        final completed = await complete(content);
+        if (completed != content) await tempFile.writeAsString(completed, flush: true);
+        return unit;
+      }, (err, st) => err is ProfileFailure ? err : ProfileFailure.unexpected(err, st));
 
   /// The stored profile at [file] as it is now; null when there is none, or it can not be read: nothing
   /// is carried over from it then, and the update goes on.
@@ -483,19 +637,44 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
   };
 
   @override
-  TaskEither<ProfileFailure, Unit> validateConfig(String path, String tempPath, String? profileOverride, bool debug) =>
+  TaskEither<ProfileFailure, Unit> validateConfig(
+    String path,
+    String tempPath,
+    String? profileOverride,
+    bool debug, {
+    String? password,
+    SkippedLinksCallback? onSkipped,
+  }) =>
       TaskEither.fromEither(_configOptionRepo.fullOptionsOverrided(profileOverride))
           .mapLeft((configOptionFailure) => ProfileFailure.invalidConfig(null, configOptionFailure))
           .flatMap(
             (overridedOptions) => _singbox
-                .changeOptions(overridedOptions, forConnection: false)
-                .mapLeft(ProfileFailure.invalidConfig)
-                .flatMap(
-                  (_) => _singbox
-                      .validateConfigByPath(path, tempPath, debug, hwid: _hwid?.call() ?? '')
-                      .mapLeft(ProfileFailure.invalidConfig),
+                .validateConfigByPath(
+                  path,
+                  tempPath,
+                  debug,
+                  options: overridedOptions,
+                  connectionOptions: _connectionOptions,
+                  hwid: _hwid?.call() ?? '',
+                  password: password ?? '',
+                  onSkipped: onSkipped,
+                )
+                .mapLeft(
+                  (failure) => ProfileFailure.invalidConfig(failure.message, null, null, failure.needPassword),
                 ),
           );
+
+  /// The options the active profile connects with, null without one.
+  Future<SingboxConfigOption?> _connectionOptions() async {
+    final active = (await _profileDataSource.getActiveProfile())?.toEntity();
+    if (active == null) return null;
+    final options = _configOptionRepo.fullOptionsOverrided(active.profileOverride()).toNullable();
+    return options == null ? null : withChainProfileContentFrom(
+            options,
+            _profilePathResolver,
+            (id) async => (await _profileDataSource.getById(id))?.toEntity().hopFilter,
+          );
+  }
 
   @override
   TaskEither<ProfileFailure, String> generateConfig(String id) => TaskEither.fromEither(

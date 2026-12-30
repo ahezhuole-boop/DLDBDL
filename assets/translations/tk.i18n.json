@@ -292,6 +292,7 @@
           "success": "Profil saklandy"
         },
         "invalidUrl": "Nädogry URL",
+        "skippedLinks": "Okalyp bilinmedik konfigurasiýalar: ${count}\n${reason}",
         "add": {
           "failure": "Profil goşmak şowsuz boldy"
         },
@@ -1125,10 +1126,13 @@
         "prepareFailed": "Hasabaty taýýarlamak başartmady. Yza dolanyp, täzeden synap görüň.",
         "uploading": "Ýüklenýär…",
         "save": "Hasabaty ýazdyryp saklaň",
-        "saveDesktopMsg": "Nirede saklajakdygyňyzy saýlaň",
-        "saveMobileMsg": "Menýuda Save to Files ýa-da Downloads saýlaň",
+        "saveMsg": "Nirede saklajakdygyňyzy saýlaň",
         "openBot": "Goldaw botuny açyp, Start düwmesine basyň",
         "openBotButton": "Boty aç",
+        "sendToBot": "Hasabaty bota iberiň",
+        "sendToBotMsg": "Menýuda Telegram-y, soňra boty saýlaň",
+        "sendTelegram": "Telegram-a iber",
+        "download": "Ýükläp al",
         "openMail": "E-poçta programmaňyzy açyň",
         "openMailMsg": "Temasy doldurylan $address salgysyna täze hat",
         "openMailButton": "E-poçtany aç",
@@ -1283,6 +1287,12 @@
     "errorDetails": "Säwligiň jikme-jiklikleri",
     "reconnect": "Gaýtadan baglan",
     "reconnectMsg": "Üýtgeşmeleri ulanmak üçin gaýtadan baglanylýar…",
+    "forwarding": {
+      "title": "Windows-daky IP gönükdirme VPN-i petikleýär",
+      "message": "Ol “${adapter}” üçin açyk. Öçürseňiz, ondaky mobil hotspot we internet paýlaşmak togtaýar. Baglanyşygy keseniňizde Hiddify ony gaýtadan açýar.",
+      "turnOff": "Öçür",
+      "failed": "IP gönükdirmäni öçürip bolmady. Windows sazlamalarynda mobil hotspoty öçüriň we gaýtadan synanyşyň."
+    },
     "health": {
       "title": "Baglanyşyk barlagy",
       "allGood": "Trafigiňiz geçýär",
@@ -1468,6 +1478,10 @@
       "missingPrivilegeMsg": "VPN rejimi başlap bilmeýär. Programmany administrator hökmünde täzeden işlediň ýa-da hyzmat rejimini üýtgediň.",
       "tunAddressInUse": "Başga VPN işjeň",
       "tunAddressInUseMsg": "VPN rejimi başlap bilmeýär. Beýleki VPN-i öçüriň ýa-da hyzmat rejimini üýtgediň.",
+      "portUnavailable": "${port} porty elýeterli däl",
+      "portUnavailableMsg": "Ony ulgam ýa-da başga programma ulanýar. Sazlamalarda başga port saýlaň.",
+      "portUnavailableOffer": "Ony ulgam ýa-da başga programma ulanýar. Hiddify onuň ýerine ${newPort} portuny ulanyp biler. ${port} porty bilen sazlan programmalaryňyza we enjamlaryňyza täze port gerek.",
+      "usePort": "${port} portuny ulan",
       "invalidConfigOptions": "Nädogry konfigurasiýa sazlamalary",
       "invalidConfig": "Nädogry konfigurasiýa",
       "missingConfig": "Bu profiliň konfigurasiýasy ýok. Profili täzeläň ýa-da täzeden goşuň."

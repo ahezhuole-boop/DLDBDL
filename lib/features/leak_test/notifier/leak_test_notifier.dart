@@ -65,8 +65,8 @@ final leakTestServiceProvider = Provider.autoDispose<LeakTestService>((ref) => L
 /// The leak test's requests on Android in VPN mode, which leaves the app outside the VPN: through
 /// the app's own port of the connection (appProxyProvider), with its secret; null elsewhere.
 final appPortLeakTestServiceProvider = Provider.autoDispose<LeakTestService?>((ref) {
+  if (!PlatformUtils.isAndroid) return null;
   final appProxy = ref.watch(appProxyProvider);
-  if (appProxy == null) return null;
   final client = DioHttpClient(
     timeout: const Duration(seconds: 15),
     userAgent: ref.watch(appInfoProvider).requireValue.userAgent,
@@ -74,6 +74,23 @@ final appPortLeakTestServiceProvider = Provider.autoDispose<LeakTestService?>((r
   )..setProxyPort(appProxy.port);
   client.secret = appProxy.secret;
   return LeakTestService(client);
+});
+
+/// Whether the app's own traffic goes around the connection: in VPN mode Android leaves the app out
+/// of its VPN, so what the app sends directly is the user's own network.
+final leakTestOutsideVpnProvider = Provider.autoDispose<bool>((ref) {
+  // the mode the connection runs in: with the kill switch, a proxy mode runs as the VPN
+  final mode = ref.watch(ConfigOptions.serviceMode).effective(killSwitch: ref.watch(ConfigOptions.killSwitch));
+  return PlatformUtils.isAndroid && mode != ServiceMode.proxy && mode != ServiceMode.systemProxy;
+});
+
+/// The leak test's requests through the connection, in every mode: each of its checks asks with this.
+final connectionLeakTestServiceProvider = Provider.autoDispose<LeakTestService>((ref) {
+  // typed: `??` would infer the second as nullable from the first
+  final LeakTestService service =
+      (ref.watch(leakTestOutsideVpnProvider) ? ref.watch(appPortLeakTestServiceProvider) : null) ??
+      ref.watch(leakTestServiceProvider);
+  return service;
 });
 
 final leakTestNotifierProvider = NotifierProvider.autoDispose<LeakTestNotifier, LeakTestState>(LeakTestNotifier.new);
@@ -113,19 +130,28 @@ class LeakTestNotifier extends Notifier<LeakTestState> with AppLogger {
     return socks;
   }
 
+  /// Reads the device's time zone again, as the user may have changed it in the system's settings, and
+  /// puts it in the finished report; nothing is measured again.
+  Future<void> refreshTimeZone() async {
+    final report = state.report;
+    if (report == null || state.running) return;
+    final hints = await readHints();
+    // a run that started meanwhile reads it itself
+    if (!ref.mounted || !identical(state.report, report) || hints.timeZone == report.region.timeZone) return;
+    state = LeakTestState(report: report.copyWith(region: hints));
+  }
+
+  @visibleForTesting
+  Future<RegionHints> readHints() => const RegionHintsReader().read(ref.read(ConfigOptions.region));
+
   Future<void> run() async {
     _cancel?.cancel();
     final cancel = _cancel = CancelToken();
-    final region = ref.read(ConfigOptions.region);
     // the mode the connection runs in: with the kill switch, a proxy mode runs as the VPN
     final mode = ref.read(ConfigOptions.serviceMode).effective(killSwitch: ref.read(ConfigOptions.killSwitch));
     final proxyMode = mode == ServiceMode.proxy || mode == ServiceMode.systemProxy;
-    // Android leaves the app's own traffic out of the VPN: what it sends directly is the user's own
-    // network, and only the app's own port takes it through the core
-    final outsideVpn = PlatformUtils.isAndroid && !proxyMode;
-    // typed: `??` would infer the second read as nullable from the first
-    final LeakTestService service =
-        (outsideVpn ? ref.read(appPortLeakTestServiceProvider) : null) ?? ref.read(leakTestServiceProvider);
+    final outsideVpn = ref.read(leakTestOutsideVpnProvider);
+    final service = ref.read(connectionLeakTestServiceProvider);
     final socks = outsideVpn ? await _testPort(service, cancel) : null;
     if (cancel.isCancelled) return;
     if (outsideVpn && socks == null) {
@@ -133,7 +159,7 @@ class LeakTestNotifier extends Notifier<LeakTestState> with AppLogger {
       state = const LeakTestState(noTestPort: true);
       return;
     }
-    final hints = await const RegionHintsReader().read(region);
+    final hints = await readHints();
     if (cancel.isCancelled) return;
     final options = _options();
     var report = LeakTestReport(
@@ -356,7 +382,7 @@ class TorrentLeakNotifier extends Notifier<TorrentLeakState> with AppLogger {
     final hash = state.hash;
     if (hash == null || _cancel != null) return;
     final cancel = _cancel = CancelToken();
-    final service = ref.read(leakTestServiceProvider);
+    final service = ref.read(connectionLeakTestServiceProvider);
     try {
       final found = await service.torrentPeers(hash, cancel);
       final report = ref.read(leakTestNotifierProvider).report;

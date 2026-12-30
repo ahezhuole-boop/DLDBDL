@@ -11,7 +11,6 @@ import 'package:hiddify/features/profile/data/profile_data_providers.dart';
 import 'package:hiddify/features/profile/data/profile_repository.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
 import 'package:hiddify/features/profile/model/profile_sort_enum.dart';
-import 'package:hiddify/features/profile/notifier/active_profile_notifier.dart';
 import 'package:hiddify/features/profile/notifier/profiles_update_notifier.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/utils/utils.dart';
@@ -182,32 +181,67 @@ class ProfilesNotifier extends _$ProfilesNotifier with AppLogger {
     }
   }
 
-  Future<void> _delete(ProfileEntity profile) async {
-    loggy.debug('deleting profile: ${profile.name}');
+  Future<void> _delete(ProfileEntity listed) async {
+    loggy.debug('deleting profile: ${listed.name}');
+
+    // As it is now: [listed] may be from a while ago (the summary of an update run), and which
+    // profile is active has changed since. Deleting by that would disconnect another profile's VPN,
+    // or leave the one deleted connected and none active.
+    final profile = (await _profilesRepo.getById(listed.id).run()).match((err) {
+      loggy.warning('failed to read the profile to delete', err);
+      throw err;
+    }, (profile) => profile);
+    if (profile == null) return; // deleted already
 
     if (profile.active) await ref.read(connectionNotifierProvider.notifier).abortConnection();
-    await _profilesRepo
-        .deleteById(profile.id, profile.active)
-        .match(
-          (err) {
-            loggy.warning('failed to delete profile', err);
-            throw err;
-          },
-          (_) async {
-            loggy.info('successfully deleted profile, was active? [${profile.active}]');
+    (await _profilesRepo.deleteById(profile.id, profile.active).run()).match((err) {
+      loggy.warning('failed to delete profile', err);
+      throw err;
+    }, (_) => loggy.info('successfully deleted profile, was active? [${profile.active}]'));
 
-            final activePrfile = await ref.read(activeProfileProvider.future);
-            if (profile.id == ref.read(ConfigOptions.extraSecurityProfileId)) {
-              ref.read(ConfigOptions.extraSecurityProfileId.notifier).update(activePrfile?.id);
-            }
-            if (profile.id == ref.read(ConfigOptions.unblockerProfileId)) {
-              ref.read(ConfigOptions.unblockerProfileId.notifier).update(activePrfile?.id);
-            }
+    final follows = await _forgetOwnHop(profile.id);
+    await _replaceSettingsHop(profile.id);
+    if (follows != null) {
+      final connection = ref.read(connectionNotifierProvider.notifier);
+      connection.following(() => connection.reconnect(follows)).ignore();
+    }
+  }
 
-            return unit;
-          },
-        )
-        .run();
+  /// The profiles whose own hop was the deleted profile [id] take the settings' hop: the core refuses
+  /// to start with a hop that is gone. Returns the active one when its chain runs otherwise now.
+  Future<ProfileEntity?> _forgetOwnHop(String id) async {
+    final profiles = (await _profilesRepo.watchAll().first).match((err) {
+      loggy.warning('failed to read the profiles', err);
+      throw err;
+    }, (profiles) => profiles);
+    ProfileEntity? follows;
+    for (final profile in profiles) {
+      final override = profile.userOverride;
+      if (override == null || override.chainProfileId != id) continue;
+      final updated = profile.copyWith(userOverride: override.copyWith(chainProfileId: null));
+      (await _profilesRepo.setUserOverride(profile.id, updated.userOverride!).run()).match((err) {
+        loggy.warning('failed to clear the deleted hop of a profile', err);
+        throw err;
+      }, (_) {});
+      if (profile.active && updated.profileOverride() != profile.profileOverride()) follows = updated;
+    }
+    return follows;
+  }
+
+  /// A hop of the settings that took its proxies from the deleted profile [id] takes the active one.
+  Future<void> _replaceSettingsHop(String id) async {
+    // From the database: activeProfileProvider may still have the one just deleted, and the hop then
+    // kept a profile that is gone, which the core refused at every start (#3085).
+    final hops = [
+      ConfigOptions.extraSecurityProfileId,
+      ConfigOptions.unblockerProfileId,
+    ].where((hop) => ref.read(hop) == id).toList();
+    if (hops.isEmpty) return;
+    final active = (await _profilesRepo.getActiveProfile().run()).match((err) {
+      loggy.warning('failed to read the active profile', err);
+      throw err;
+    }, (active) => active);
+    await Future.wait([for (final hop in hops) ref.read(hop.notifier).update(active?.id)]);
   }
 
   /// The configuration JSON [profile] runs with, to share it.

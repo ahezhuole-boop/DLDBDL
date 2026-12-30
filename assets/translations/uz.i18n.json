@@ -292,6 +292,7 @@
           "success": "Profil saqlandi"
         },
         "invalidUrl": "URL noto‘g‘ri",
+        "skippedLinks": "O‘qib bo‘lmagan konfiguratsiyalar: ${count}\n${reason}",
         "add": {
           "failure": "Profil qo‘shib bo‘lmadi"
         },
@@ -1125,10 +1126,13 @@
         "prepareFailed": "Hisobotni tayyorlab boʻlmadi. Orqaga qaytib, qayta urinib koʻring.",
         "uploading": "Yuklanmoqda…",
         "save": "Hisobotni saqlang",
-        "saveDesktopMsg": "Qayerda saqlashni tanlang",
-        "saveMobileMsg": "Menyudan Save to Files yoki Downloads ni tanlang",
+        "saveMsg": "Qayerda saqlashni tanlang",
         "openBot": "Yordam botini ochib, Start ni bosing",
         "openBotButton": "Botni ochish",
+        "sendToBot": "Hisobotni botga yuboring",
+        "sendToBotMsg": "Menyudan Telegram, keyin botni tanlang",
+        "sendTelegram": "Telegram'ga yuborish",
+        "download": "Yuklab olish",
         "openMail": "Email ilovangizni oching",
         "openMailMsg": "Mavzusi toʻldirilgan, $address manziliga yangi xat",
         "openMailButton": "Emailni ochish",
@@ -1283,6 +1287,12 @@
     "errorDetails": "Xato tafsilotlari",
     "reconnect": "Qayta ulanish",
     "reconnectMsg": "O‘zgarishlarni qo‘llash uchun qayta ulanmoqda…",
+    "forwarding": {
+      "title": "Windows’dagi IP yo‘naltirish VPN’ni to‘sib qo‘ymoqda",
+      "message": "U “${adapter}” uchun yoqilgan. O‘chirsangiz, undagi mobil hotspot va internet ulashish to‘xtaydi. Uzilganingizda Hiddify uni qayta yoqadi.",
+      "turnOff": "O‘chirib qo‘yish",
+      "failed": "IP yo‘naltirishni o‘chirib bo‘lmadi. Windows sozlamalarida mobil hotspotni o‘chiring va qayta urinib ko‘ring."
+    },
     "health": {
       "title": "Ulanishni tekshirish",
       "allGood": "Trafigingiz o‘tmoqda",
@@ -1468,6 +1478,10 @@
       "missingPrivilegeMsg": "VPN rejimi ishga tushmadi. Ilovani administrator sifatida qayta ishga tushiring yoki xizmat rejimini o‘zgartiring.",
       "tunAddressInUse": "Boshqa VPN faol",
       "tunAddressInUseMsg": "VPN rejimi ishga tushmadi. Boshqa VPN’ni o‘chiring yoki xizmat rejimini o‘zgartiring.",
+      "portUnavailable": "${port} porti mavjud emas",
+      "portUnavailableMsg": "Undan tizim yoki boshqa ilova foydalanmoqda. Sozlamalarda boshqa portni tanlang.",
+      "portUnavailableOffer": "Undan tizim yoki boshqa ilova foydalanmoqda. Hiddify o‘rniga ${newPort} portidan foydalanishi mumkin. ${port} porti bilan sozlangan ilova va qurilmalarga yangi port kerak.",
+      "usePort": "${port} portidan foydalanish",
       "invalidConfigOptions": "Konfiguratsiya sozlamalari noto‘g‘ri",
       "invalidConfig": "Konfiguratsiya noto‘g‘ri",
       "missingConfig": "Bu profilning konfiguratsiyasi topilmadi. Profilni yangilang yoki qayta qo‘shing."

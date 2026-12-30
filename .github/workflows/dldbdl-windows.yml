@@ -1,6 +1,11 @@
 name: Build Windows (DLDBDL)
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to upload assets to (blank = artifact only)
+        required: false
+        default: ""
 env:
   CHANNEL: dev
   IS_GITHUB_ACTIONS: 1
@@ -45,9 +50,10 @@ jobs:
           path: out
           compression-level: 0
           if-no-files-found: error
-      - name: Upload to v6.1.3 release
+      - name: Upload to release
+        if: ${{ inputs.release_tag != '' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v6.1.3 (Get-ChildItem out | ForEach-Object FullName) --repo $env:GITHUB_REPOSITORY --clobber
+          gh release upload ${{ inputs.release_tag }} (Get-ChildItem out | ForEach-Object FullName) --repo $env:GITHUB_REPOSITORY --clobber

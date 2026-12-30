@@ -9,6 +9,7 @@ import 'package:hiddify/features/profile/config_editor/model/config_schema.dart'
 import 'package:hiddify/features/profile/config_editor/model/field_docs.dart';
 import 'package:hiddify/features/profile/config_editor/widgets/protocol_avatar.dart';
 import 'package:hiddify/features/profile/config_editor/widgets/schema_fields.dart';
+import 'package:hiddify/features/profile/config_editor/widgets/wizard_scaffold.dart';
 import 'package:hiddify/features/proxy/widget/insecure_proxy.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,6 +55,9 @@ class ProxyWizardPage extends HookConsumerWidget {
     final tlsNode = properties['tls'];
     final transportNode = properties['transport'];
     final hasTransport = transportNode?.kind == SchemaKind.discriminated;
+    // OpenVPN, OpenConnect and MASQUE always run in TLS of their own: their `tls` has no `enabled` and no `utls`,
+    // and the core refuses a config that has them
+    final hasSecurity = tlsNode?.properties.containsKey('enabled') ?? false;
     final tlsRequired = tlsRequiredProtocols.contains(type);
 
     final draft = useMemoized(() {
@@ -81,7 +85,7 @@ class ProxyWizardPage extends HookConsumerWidget {
       _Step.basics,
       if (credentials.isNotEmpty) _Step.credentials,
       if (hasTransport) _Step.transport,
-      if (tlsNode != null) _Step.security,
+      if (hasSecurity) _Step.security,
       _Step.review,
     ];
     final index = useState(0);
@@ -113,7 +117,7 @@ class ProxyWizardPage extends HookConsumerWidget {
       }
       showErrors.value = false;
       if (step == _Step.review) {
-        Navigator.of(context).pop(_withoutEmptyStrings(draft));
+        Navigator.of(context).pop(_withoutEmptyStrings(withUsedUtls(draft)));
         return;
       }
       index.value++;
@@ -154,7 +158,16 @@ class ProxyWizardPage extends HookConsumerWidget {
           ),
         if (tags.contains(draft['tag'])) Text(s.tagTaken, style: TextStyle(color: theme.colorScheme.error)),
         for (final key in basics)
-          SchemaField(scope: scope, parent: draft, name: key, node: properties[key]!, path: at([key]), removable: false),
+          SchemaField(
+            scope: scope,
+            parent: draft,
+            name: key,
+            node: properties[key]!,
+            path: at([key]),
+            removable: false,
+            // stepValid asks for the server and the port of every protocol
+            isRequired: true,
+          ),
       ],
       if (step == _Step.credentials)
         for (final key in credentials)
@@ -168,7 +181,7 @@ class ProxyWizardPage extends HookConsumerWidget {
             removable: false,
           ),
       if (step == _Step.transport) ...[
-        _ChoiceCard(
+        WizardChoice(
           icon: Icons.cable_rounded,
           title: w.transportNone,
           subtitle: w.transportNoneHint,
@@ -179,7 +192,7 @@ class ProxyWizardPage extends HookConsumerWidget {
           },
         ),
         for (final variant in wizardTransports.where(transportNode!.variants.containsKey))
-          _ChoiceCard(
+          WizardChoice(
             icon: _transportIcons[variant] ?? Icons.swap_horiz_rounded,
             title: transportName(variant),
             subtitle: switch (variant) {
@@ -221,7 +234,7 @@ class ProxyWizardPage extends HookConsumerWidget {
       ],
       if (step == _Step.security) ...[
         if (!tlsRequired)
-          _ChoiceCard(
+          WizardChoice(
             icon: Icons.lock_open_rounded,
             title: w.securityNone,
             subtitle: w.securityNoneHint,
@@ -231,7 +244,7 @@ class ProxyWizardPage extends HookConsumerWidget {
               changed();
             },
           ),
-        _ChoiceCard(
+        WizardChoice(
           icon: Icons.lock_rounded,
           title: w.securityTls,
           subtitle: w.securityTlsHint,
@@ -244,7 +257,7 @@ class ProxyWizardPage extends HookConsumerWidget {
           },
         ),
         if (realityProtocols.contains(type))
-          _ChoiceCard(
+          WizardChoice(
             icon: Icons.theater_comedy_outlined,
             title: w.securityReality,
             subtitle: w.securityRealityHint,
@@ -263,105 +276,23 @@ class ProxyWizardPage extends HookConsumerWidget {
             },
           ),
         if (security != _Security.none && tlsNode != null)
-          ..._tlsFields(scope, draft['tls'] as Map<String, dynamic>, tlsNode, reality: security == _Security.reality),
+          ..._tlsFields(scope, draft['tls'] as Map<String, dynamic>, tlsNode, reality: security == _Security.reality, utls: _takesUtls(draft)),
       ],
       if (step == _Step.review) _Review(item: draft, docs: docs, t: t),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.close_rounded),
-          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(s.newItem(protocol: info.displayName)),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(4),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: (index.value + 1) / steps.length),
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOutCubic,
-            builder: (_, value, _) => LinearProgressIndicator(value: value, minHeight: 4),
-          ),
-        ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween(begin: const Offset(.04, 0), end: Offset.zero).animate(animation),
-                      child: child,
-                    ),
-                  ),
-                  child: ListView(
-                    key: ValueKey(step),
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                    children: [
-                      Row(
-                        children: [
-                          ProtocolAvatar(type: type, label: info.displayName, size: 32),
-                          const Gap(10),
-                          Text(
-                            w.step(n: index.value + 1, total: steps.length),
-                            style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary),
-                          ),
-                        ],
-                      ),
-                      const Gap(16),
-                      Text(title, style: theme.textTheme.headlineSmall),
-                      const Gap(6),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                      const Gap(20),
-                      ...content,
-                      if (showErrors.value && !stepValid()) ...[
-                        const Gap(12),
-                        Text(w.missing, style: TextStyle(color: theme.colorScheme.error)),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Material(
-            color: theme.colorScheme.surfaceContainer,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                child: Row(
-                  children: [
-                    if (index.value > 0)
-                      TextButton.icon(
-                        onPressed: () => index.value--,
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        label: Text(w.back),
-                      ),
-                    const Spacer(),
-                    FilledButton.icon(
-                      onPressed: next,
-                      icon: Icon(step == _Step.review ? Icons.check_rounded : Icons.arrow_forward_rounded),
-                      label: Text(step == _Step.review ? w.createDraft : w.next),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return WizardScaffold(
+      title: s.newItem(protocol: info.displayName),
+      avatar: ProtocolAvatar(type: type, label: info.displayName, size: 32),
+      index: index.value,
+      total: steps.length,
+      stepTitle: title,
+      stepSubtitle: subtitle,
+      error: showErrors.value && !stepValid() ? w.missing : null,
+      onBack: () => index.value--,
+      onNext: next,
+      t: t,
+      children: content,
     );
   }
 }
@@ -375,9 +306,35 @@ const _transportIcons = {
   'quic': Icons.bolt_rounded,
 };
 
+/// The protocols whose TLS is not a browser's to imitate: it is QUIC's, or naive's own. The core refuses `utls` there.
+const _withoutUtls = {'hysteria', 'hysteria2', 'tuic', 'juicity', 'shadowquic', 'naive'};
+
+bool _takesUtls(Map<String, dynamic> draft) =>
+    !_withoutUtls.contains(draft['type']) && !(draft['transport'] is Map && (draft['transport'] as Map)['type'] == 'quic');
+
+/// [draft] with `utls` only where the core takes it and a fingerprint was picked. REALITY does not work without it
+/// ("uTLS is required by reality client"), so there it takes Chrome's when none was.
+@visibleForTesting
+Map<String, dynamic> withUsedUtls(Map<String, dynamic> draft) {
+  final tls = draft['tls'];
+  if (tls is! Map<String, dynamic> || tls['utls'] is! Map) return draft;
+  final fingerprint = (tls['utls'] as Map)['fingerprint'];
+  if (_takesUtls(draft) && fingerprint is String && fingerprint.isNotEmpty) return draft;
+  if (tls['reality'] case {'enabled': true}) {
+    return {
+      ...draft,
+      'tls': {
+        ...tls,
+        'utls': {...tls['utls'] as Map<String, dynamic>, 'enabled': true, 'fingerprint': 'chrome'},
+      },
+    };
+  }
+  return {...draft, 'tls': {...tls}..remove('utls')};
+}
+
 /// The TLS fields the wizard asks for: the server name and fingerprint, and REALITY's key and short ID or TLS's
 /// ALPN and insecure switch.
-List<Widget> _tlsFields(FormScope scope, Map<String, dynamic> tls, SchemaNode tlsNode, {required bool reality}) {
+List<Widget> _tlsFields(FormScope scope, Map<String, dynamic> tls, SchemaNode tlsNode, {required bool reality, required bool utls}) {
   List<PathSegment> at(List<String> names) => [for (final n in names) (name: n, variant: null)];
   final utlsNode = tlsNode.properties['utls'];
   final realityNode = tlsNode.properties['reality'];
@@ -392,7 +349,8 @@ List<Widget> _tlsFields(FormScope scope, Map<String, dynamic> tls, SchemaNode tl
           path: at(path),
           removable: false,
         );
-  final utls = (tls['utls'] as Map<String, dynamic>?) ?? (tls['utls'] = <String, dynamic>{'enabled': true});
+  // the field needs it in the draft; withUsedUtls settles it when no fingerprint is picked
+  final fingerprint = utls ? tls.putIfAbsent('utls', () => <String, dynamic>{'enabled': true}) as Map<String, dynamic> : null;
   return [
     const Gap(8),
     SectionCard(
@@ -412,7 +370,8 @@ List<Widget> _tlsFields(FormScope scope, Map<String, dynamic> tls, SchemaNode tl
               'short_id',
             ]),
           ],
-          field(utls, utlsNode?.properties['fingerprint'], 'fingerprint', ['tls', 'utls', 'fingerprint']),
+          if (fingerprint != null)
+            field(fingerprint, utlsNode?.properties['fingerprint'], 'fingerprint', ['tls', 'utls', 'fingerprint']),
           if (!reality) ...[
             field(tls, tlsNode.properties['alpn'], 'alpn', ['tls', 'alpn']),
             field(tls, tlsNode.properties['insecure'], 'insecure', ['tls', 'insecure']),
@@ -421,83 +380,6 @@ List<Widget> _tlsFields(FormScope scope, Map<String, dynamic> tls, SchemaNode tl
       ),
     ),
   ];
-}
-
-/// A large option with an icon, a title and what it means, picked like a radio button.
-class _ChoiceCard extends StatelessWidget {
-  const _ChoiceCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Semantics(
-        selected: selected,
-        button: true,
-        child: Material(
-          color: selected ? scheme.primaryContainer.withValues(alpha: .6) : scheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: selected ? scheme.primary : scheme.outlineVariant.withValues(alpha: .6),
-              width: selected ? 1.5 : 1,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  Icon(icon, color: selected ? scheme.primary : scheme.onSurfaceVariant),
-                  const Gap(14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: theme.textTheme.titleSmall),
-                        if (subtitle.isNotEmpty) ...[
-                          const Gap(2),
-                          Text(
-                            subtitle,
-                            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const Gap(8),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 150),
-                    child: Icon(
-                      selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                      key: ValueKey(selected),
-                      color: selected ? scheme.primary : scheme.outline,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// The draft as the list will show it, and its JSON.

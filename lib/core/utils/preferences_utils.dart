@@ -42,7 +42,8 @@ class PreferencesEntry<T, P> with InfraLogger {
       if (validator?.call(value) ?? true) return value;
       return defaultValue;
     } catch (e, stackTrace) {
-      loggy.warning("error getting preference[$key]: $e", e, stackTrace);
+      // the type alone: the error can quote the value
+      loggy.warning("error getting preference[$key]: ${e.runtimeType}", null, stackTrace);
       return defaultValue;
     }
   }
@@ -52,10 +53,11 @@ class PreferencesEntry<T, P> with InfraLogger {
     if (mapTo != null) {
       mapped = mapTo!(value);
     }
-    loggy.debug("updating preference [$key]($T) to [$mapped]");
+    // never the value: it can be a password, a license or a server, and the log is shared
+    loggy.debug("updating preference [$key]($T)");
     try {
       if (!(validator?.call(value) ?? true)) {
-        loggy.warning("invalid value [$value] for preference [$key]($T)");
+        loggy.warning("invalid value for preference [$key]($T)");
         return false;
       }
 
@@ -160,6 +162,15 @@ class PreferencesNotifier<T, P> extends StateNotifier<T> {
   Future<void> updateRaw(P input) async {
     final value = await entry.writeRaw(input);
     if (value != null) state = value;
+  }
+
+  /// Sets the value an exported options file has. That file is the JSON the core gets, so its value is
+  /// not always what is stored: a switch stored as "on" is a boolean there, a list stored as text a list.
+  Future<void> importValue(Object? value) async {
+    if (state is List<String> && value is List) return update(List<String>.from(value) as T);
+    if (value is P) return updateRaw(value);
+    if (value is T) return update(value);
+    throw FormatException('unexpected type for the preference ${entry.key}');
   }
 
   Future<void> update(T value) async {

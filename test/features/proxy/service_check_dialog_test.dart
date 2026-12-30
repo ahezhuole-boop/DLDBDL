@@ -144,6 +144,76 @@ void main() {
     expect(find.text(sheet.noAnswer), findsOneWidget);
   });
 
+  testWidgets('Telegram tells which half works, and shows its POST', (tester) async {
+    final t = await show(tester);
+    final strings = t.dialogs.serviceCheck;
+    final telegram = ServiceCheckResult(
+      id: 'telegram',
+      category: ServiceCategory.SERVICE_CATEGORY_SOCIAL,
+      status: ServiceStatus.SERVICE_STATUS_PARTIAL,
+      detail: 'the apps connect, but t.me does not open',
+      steps: [
+        ServiceCheckStep(method: 'POST', url: 'http://149.154.167.50:443/api', code: 200, found: ['resPQ']),
+        ServiceCheckStep(method: 'GET', url: 'https://t.me/', error: 'connection reset'),
+      ],
+    );
+    reports.add(ServiceCheckReport(tag: 'proxy', done: true, results: [telegram]));
+    await tester.pump();
+    expect(find.text(strings.details.telegramAppsOnly), findsOneWidget);
+    expect(
+      serviceDetail(t, "t.me opens, but Telegram's server does not answer the apps"),
+      strings.details.telegramSiteOnly,
+    );
+    expect(serviceCheckText(t, telegram), contains('POST http://149.154.167.50:443/api → 200'));
+
+    await tester.tap(find.text('Telegram'));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.about.telegram), findsOneWidget);
+    expect(find.text('POST http://149.154.167.50:443/api'), findsOneWidget);
+  });
+
+  testWidgets('AWS tells which half works', (tester) async {
+    final t = await show(tester);
+    final strings = t.dialogs.serviceCheck;
+    final aws = ServiceCheckResult(
+      id: 'aws',
+      category: ServiceCategory.SERVICE_CATEGORY_IP_REPUTATION,
+      status: ServiceStatus.SERVICE_STATUS_PARTIAL,
+      detail: "aws.amazon.com opens, but the console's sign-in page does not",
+    );
+    reports.add(ServiceCheckReport(tag: 'proxy', done: true, results: [aws]));
+    await tester.pump();
+    expect(find.text(strings.details.awsSiteOnly), findsOneWidget);
+    expect(
+      serviceDetail(t, "the console's sign-in page opens, but aws.amazon.com does not"),
+      strings.details.awsConsoleOnly,
+    );
+
+    await tester.tap(find.text('Amazon Web Services (AWS)'));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.about.aws), findsOneWidget);
+  });
+
+  testWidgets("NotebookLM is listed by Google's new name and its old one", (tester) async {
+    await show(tester);
+    reports.add(
+      ServiceCheckReport(
+        tag: 'proxy',
+        done: true,
+        results: [
+          _result(
+            'notebooklm',
+            ServiceCategory.SERVICE_CATEGORY_AI,
+            ServiceStatus.SERVICE_STATUS_AVAILABLE,
+            region: 'DE',
+          ),
+        ],
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Gemini Notebook (NotebookLM)'), findsOneWidget);
+  });
+
   test("a service the app does not know yet is told in the core's words", () async {
     final t = await AppLocale.en.build();
     final result = ServiceCheckResult(id: 'new_service', about: 'Opens example.com.');
@@ -167,7 +237,7 @@ void main() {
     final t = await show(tester);
     final a = t.dialogs.serviceCheck.address;
     final address = ServiceCheckAddress(
-      ip: '62.210.91.10',
+      ip: '203.0.113.10',
       countryCode: 'FR',
       country: 'France',
       region: 'Île-de-France',
@@ -191,7 +261,7 @@ void main() {
           _result(
             'gemini',
             ServiceCategory.SERVICE_CATEGORY_AI,
-            ServiceStatus.SERVICE_STATUS_AVAILABLE,
+            ServiceStatus.SERVICE_STATUS_UNKNOWN,
             region: 'FR',
             detail: 'Google places the address in IR',
           ),
@@ -207,14 +277,14 @@ void main() {
     );
     await tester.pump();
     // at the head: the address, its place and network, and its kind
-    expect(find.text('62.210.91.10'), findsOneWidget);
+    expect(find.text('203.0.113.10'), findsOneWidget);
     expect(find.text('Paris, Île-de-France, France · Scaleway SAS'), findsOneWidget);
     expect(find.text(a.kinds.datacenter), findsOneWidget);
-    // Google's own guess is a note, not the verdict
+    // Google takes the address for a country without Gemini: the verdict is unknown, and says why
     expect(find.text(t.dialogs.serviceCheck.details.googlePlaces(country: 'IR')), findsOneWidget);
-    expect(find.text(t.dialogs.serviceCheck.status.available), findsOneWidget);
+    expect(find.text(t.dialogs.serviceCheck.status.unknown), findsOneWidget);
 
-    await tester.tap(find.text('62.210.91.10'));
+    await tester.tap(find.text('203.0.113.10'));
     await tester.pumpAndSettle();
     final sheet = find.byType(ServiceCheckDetails);
     expect(find.descendant(of: sheet, matching: find.text('AS12876 · Scaleway SAS')), findsOneWidget);
@@ -222,6 +292,53 @@ void main() {
     expect(find.descendant(of: sheet, matching: find.text('0 / 100 · ${a.riskLow}')), findsOneWidget);
     expect(find.descendant(of: sheet, matching: find.text(a.source(source: 'ipquery.io'))), findsOneWidget);
   });
+
+  // Android draws the app under its navigation bar, which hid the sheet's last button (#3184).
+  for (final (id, opener) in [('gemini', 'Gemini'), ('ip_type', '203.0.113.10')]) {
+    testWidgets("the sheet of $id scrolls its last button clear of the system's bar", (tester) async {
+      // wider than a phone: the test font is, and the dialog's buttons overflow at 412
+      const screen = Size(600, 915);
+      const systemBar = 48.0;
+      tester.view.physicalSize = screen;
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(bottom: systemBar);
+      tester.view.viewPadding = const FakeViewPadding(bottom: systemBar);
+      addTearDown(tester.view.reset);
+
+      final t = await show(tester);
+      reports.add(
+        ServiceCheckReport(
+          tag: 'proxy',
+          done: true,
+          address: ServiceCheckAddress(ip: '203.0.113.10', countryCode: 'FR', country: 'France', source: 'ipquery.io'),
+          results: [
+            ServiceCheckResult(
+              id: id,
+              category: ServiceCategory.SERVICE_CATEGORY_AI,
+              status: ServiceStatus.SERVICE_STATUS_AVAILABLE,
+              steps: [
+                for (var i = 0; i < 12; i++) ServiceCheckStep(url: 'https://example.com/$i', code: 200, found: ['ok']),
+              ],
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text(opener));
+      await tester.pumpAndSettle();
+
+      final list = find.descendant(of: find.byType(ServiceCheckDetails), matching: find.byType(ListView));
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(list, const Offset(0, -900));
+        await tester.pumpAndSettle();
+      }
+      final report = find.ancestor(
+        of: find.text(t.dialogs.serviceCheck.sheet.report),
+        matching: find.bySubtype<FilledButton>(),
+      );
+      expect(tester.getBottomRight(report).dy, lessThanOrEqualTo(screen.height - systemBar));
+    });
+  }
 
   testWidgets('a check that cannot run says why', (tester) async {
     final t = await show(tester);

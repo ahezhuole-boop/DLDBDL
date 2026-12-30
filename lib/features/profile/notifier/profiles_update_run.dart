@@ -1,4 +1,5 @@
 import 'package:hiddify/features/profile/model/profile_entity.dart';
+import 'package:hiddify/features/profile/model/profile_failure.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:meta/meta.dart';
 
@@ -15,10 +16,14 @@ class ProfileUpdateItem {
   /// Why it failed, when it did.
   final Object? error;
 
-  /// When its updates began to fail, when it failed: as the update run saves it.
+  /// When its updates began to fail, when it failed in a run that counts (see
+  /// ForegroundProfilesUpdateNotifier.failuresAfter).
   final DateTime? failingSince;
 
   bool get isDone => step == ProfileUpdateStep.updated || step == ProfileUpdateStep.failed;
+
+  /// Whether its server says that the subscription is gone: it is offered for deleting at once.
+  bool get isGone => step == ProfileUpdateStep.failed && ProfileFailure.saysGone(profile.url, error);
 }
 
 /// A manual "update all": the subscriptions it updates, one after the other, and the local
@@ -42,11 +47,14 @@ class ProfilesUpdateRun {
   Iterable<ProfileUpdateItem> get failures => items?.where((i) => i.step == ProfileUpdateStep.failed) ?? const [];
   ProfileUpdateItem? get current => items?.where((i) => i.step == ProfileUpdateStep.updating).firstOrNull;
 
-  /// The failed subscriptions whose updates fail for longer than [isStale] allows, to offer
+  /// The failed subscriptions whose server says that they are gone, to offer deleting them.
+  List<ProfileUpdateItem> get gone => [...failures.where((i) => i.isGone)];
+
+  /// The other failed subscriptions whose updates fail for longer than [isStale] allows, to offer
   /// deleting them.
   List<ProfileUpdateItem> stale(bool Function(DateTime? since) isStale) => [
     for (final item in failures)
-      if (isStale(item.failingSince)) item,
+      if (!item.isGone && isStale(item.failingSince)) item,
   ];
 
   ProfilesUpdateRun copyWith({List<ProfileUpdateItem>? items, int? localCount, bool? finished, bool? expanded}) =>

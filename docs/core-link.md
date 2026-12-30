@@ -26,8 +26,13 @@ DNS (#2905):
 - proxy and system proxy mode: `proxy`, the local SOCKS5 port, with its secret when it asks for one;
 - VPN mode: `vpn`, no port (none is open there). The core dials through its engine when that runs in
   the same process (Android, whose VPN leaves the app out), else directly, the TUN carrying the
-  connection, with the name asked of the TUN's DNS (`config.TunDNSAddress`).
+  connection, with the name asked of the TUN's DNS (`config.TunDNSAddress`);
+- VPN mode with "Other traffic: Block", except on Android: `proxy`, the app's own port (`app-proxy-port`,
+  `appProxyProvider`). The core refuses what no rule matches, the app inside the VPN too, but lets that port
+  through (`appPortRule`).
 
+The route is that of the options last sent to the core; when this run of the app sent none (the VPN was
+started from the tile, a shortcut or the widget, or before the app was closed), that of the settings.
 When that way gets no answer, the direct ways and their fallbacks follow.
 
 | Port | Who listens |
@@ -47,11 +52,21 @@ instead of failing or talking to a core that is not its own (`CorePorts.pick` in
   `HIDDIFY_CORE_LISTEN <address>` line before `HIDDIFY_CORE_READY`.
 - Android, iOS: the two ports are kept in `<baseDir>/grpc_ports.json` (`MobileCorePorts`), because
   both cores outlive the Flutter engine. An open front port is the app's core only when this process
-  set it up (`frontPid`). The VPN core moves when its port is still open after the stop before a
-  start and the server there does not accept the app's credentials. The native side gets the port
-  with every `setup` and `start`; Android keeps the last one for the tile and always-on
-  (`Settings.grpcServiceModePort`), and the iOS extension reads `back` from the file when the
-  system starts it (On-Demand).
+  set it up (`frontPid`) and it accepts the app's credentials. The VPN core moves, in a setup while
+  stopped and before a start, when nothing can listen on its port and no server there accepts the
+  app's credentials. Whether a port is taken is tried by listening on it, never by connecting:
+  Android 17 drops loopback connections between apps and profiles, so a taken port looks closed.
+  The native side gets the port with every `setup` and `start`; Android keeps the last one for the
+  tile and always-on (`Settings.grpcServiceModePort`), and the iOS extension reads `back` from the
+  file when the system starts it (On-Demand).
+- Android, a start without the app (the tile, the widget, a shortcut, always-on): the service checks
+  the port itself (`bg/CorePorts.kt`), since a copy of Hiddify in the work profile shares the
+  loopback ports. A new port goes to `Settings`, to `grpc_ports.json`, and to the app with the
+  `Started` status (`grpcPort` in the event), which then replaces its background client.
+- The Clash API (16756 by default) moves to a free port too when its own is taken at a start; the
+  core does that (`v2/hcore/clash_port.go`) and logs the port. The local proxy port (12334) is not
+  moved by itself: the user sets it, and gives it to other programs. When it cannot be opened, the app
+  offers another one (`LocalPortOffer`, [connection.md](connection.md)).
 - The core moves its gRPC server when `Setup` asks for another address than it listens on (a core
   that outlived the app's Dart side). `hcore.GrpcListenAddress` tells the address; port 0 takes a
   free one.
@@ -63,12 +78,19 @@ The channels use mTLS: the app makes a client identity in `<baseDir>/grpc/`, the
 the app trusts the core's public key (`grpc_client_identity.dart`, `mtls_channel_cred.dart`). On
 Android and iOS the existence of that folder is also how the native code knows which mode to use.
 
+The privileged service (18020, the AppImage's 18021) shows a certificate of its own, and the app speaks
+to no other (`service_credentials.dart`, hiddify-core `adminbgservice/certificate.go`): another program
+that took the port while the service was down would get the control secret and the profile. The installed
+service keeps it in its folder, `control.crt`, which only an administrator can write; the AppImage's
+makes one at each run and prints it with its ready line. The secret (`x-hiddify-secret`) is what tells
+the service that the app may use it. The macOS Network Extension's control port has the secret only.
+
 ## Files
 
 | File | What it holds |
 |---|---|
 | `lib/hiddifycore/hiddify_core_service.dart` | `HiddifyCoreService`: every call, the status subject, start/stop/reload/restart, log listeners |
-| `lib/hiddifycore/core_interface/core_interface.dart` | `CoreInterface`: the platform contract and its capability getters (`managesLifecycle`, `managedStatus`, `clientChanges`, `coreSharesProcess`, …); `startOnceStopped`, `startAndConfirm` |
+| `lib/hiddifycore/core_interface/core_interface.dart` | `CoreInterface`: the platform contract and its capability getters (`managesLifecycle`, `managedStatus`, `clientChanges`, `coreSharesProcess`, …); `startOnceStopped`, `startAndConfirm`, `restartAndConfirm` |
 | `core_interface_wrapper.dart` | `getCoreInterface()`: Android and iOS → `CoreInterfaceMobile`, macOS → `CoreInterfaceMacOS`, Windows and Linux → `CoreInterfaceDesktopTun` |
 | `core_interface_mobile.dart` | method and event channels, the two mobile ports |
 | `core_ports.dart` | `CorePorts` (a usual port or a free one), `MobileCorePorts` (`grpc_ports.json`) |
@@ -97,7 +119,8 @@ setup goes straight to `_setup` and does not bump `coreRestartSignalProvider`.
 ## Rules
 
 - **A lifecycle reply is not the outcome.** The core answers `Start`, `Restart` and `HotReload` at
-  once and reports what happened on `CoreInfoListener`. Use `_startAndWait` or `startAndConfirm`.
+  once and reports what happened on `CoreInfoListener`. Use `_startAndWait`, `startAndConfirm`
+  or `restartAndConfirm`.
   A STOPPED seen before STARTING is the previous state, not a failure.
 - **Wrap every stream** with `cancelOnUnsubscribe`. An unread or paused gRPC stream fills the
   HTTP/2 window and stalls every call on the same channel.

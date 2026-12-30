@@ -25,21 +25,27 @@ import 'package:hiddify/core/router/dialog/widgets/unknown_domains_warning_dialo
 import 'package:hiddify/core/router/dialog/widgets/window_closing_dialog.dart';
 import 'package:hiddify/core/router/go_router/go_router_notifier.dart';
 import 'package:hiddify/features/app_update/model/remote_version_entity.dart';
+import 'package:hiddify/features/chain/model/chain_enum.dart';
 import 'package:hiddify/features/common/qr_code_dialog.dart';
 import 'package:hiddify/features/common/qr_code_scanner_screen.dart';
 import 'package:hiddify/features/crash_report/widget/crash_report_dialog.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
 import 'package:hiddify/features/profile/model/profile_failure.dart';
 import 'package:hiddify/features/profile/model/received_subscription.dart';
+import 'package:hiddify/features/profile/model/skipped_links.dart';
 import 'package:hiddify/features/profile/overview/profiles_notifier.dart';
 import 'package:hiddify/features/profile/overview/remove_inactive_profiles_dialog.dart';
 import 'package:hiddify/features/profile/widget/download_failure_dialog.dart';
 import 'package:hiddify/features/profile/widget/invalid_profile_dialog.dart';
+import 'package:hiddify/features/profile/widget/skipped_links_dialog.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_tags_dialog.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_top.dart';
-import 'package:hiddify/features/proxy/keep_top/keep_top_widgets.dart';
+import 'package:hiddify/features/proxy/keep_top/keep_top_dialog.dart';
+import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart';
 import 'package:hiddify/features/proxy/widget/upload_test_dialog.dart';
 import 'package:hiddify/features/qr_image/widget/qr_codes_dialog.dart';
+import 'package:hiddify/features/route_rules/notifier/rule_proxies_provider.dart';
+import 'package:hiddify/features/route_rules/widget/rule_proxies_dialog.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hiddify/singbox/model/singbox_config_enum.dart';
@@ -54,19 +60,23 @@ class DialogNotifier extends _$DialogNotifier {
   @override
   void build() {}
 
-  /// Shows [child], a dialog of a feature's own, and answers what it pops with.
-  Future<T?> show<T>(Widget child) => _show<T>(child);
+  /// Shows [child], a dialog of a feature's own, and answers what it pops with. With [barrierDismissible]
+  /// false a tap beside it does not close it.
+  Future<T?> show<T>(Widget child, {bool barrierDismissible = true}) =>
+      _show<T>(child, barrierDismissible: barrierDismissible);
 
-  Future<T?> _show<T>(Widget child) async {
+  Future<T?> _show<T>(Widget child, {bool barrierDismissible = true}) async {
     final context = rootNavKey.currentContext;
     if (context == null) return null;
     // ref.read(popupCountNotifierProvider.notifier).increase();
-    return await Navigator.of(context).push<T>(DialogRoute(context: context, builder: (context) => child)).then((
-      value,
-    ) {
-      // ref.read(popupCountNotifierProvider.notifier).decrease();
-      return value;
-    });
+    return await Navigator.of(context)
+        .push<T>(
+          DialogRoute(context: context, barrierDismissible: barrierDismissible, builder: (context) => child),
+        )
+        .then((value) {
+          // ref.read(popupCountNotifierProvider.notifier).decrease();
+          return value;
+        });
   }
 
   /// [hint] says which code to scan.
@@ -219,37 +229,44 @@ class DialogNotifier extends _$DialogNotifier {
     return await _show<bool?>(UnknownDomainsWarningDialog(url: url)) ?? false;
   }
 
-  /// How many of a profile's [count] proxies run, the fastest, starting at [keep], and whether a
-  /// quick test picks them, starting at [quick]: -1 for all of them, null when dismissed.
-  Future<KeepTopChoice?> showKeepTop({
-    required int count,
-    required int keep,
-    bool quick = true,
-    bool firstFound = false,
-    List<String> countries = const [],
-    List<(String, int)> available = const [],
+  /// Which of [profile]'s [proxies] run, all of it in one dialog ([KeepTopDialog]): its override with
+  /// the choices, not saved yet; null when dismissed. With [hop], those the hop runs of it.
+  Future<UserOverride?> showKeepTop({
+    required ProfileEntity profile,
+    required List<ProfileProxy> proxies,
+    List<(String, int)> regions = const [],
+    int? currentPing,
+    ChainType? hop,
   }) async {
-    return await _show<KeepTopChoice?>(
-      KeepTopDialog(
-        count: count,
-        keep: keep,
-        quick: quick,
-        firstFound: firstFound,
-        countries: countries,
-        available: available,
-      ),
+    return await _show<UserOverride?>(
+      KeepTopDialog(profile: profile, proxies: proxies, regions: regions, currentPing: currentPing, hop: hop),
     );
   }
 
   /// Which of [profile]'s [proxies] run, by their tags; null when dismissed.
-  Future<List<String>?> showKeepTags({required ProfileEntity profile, required List<ProfileProxy> proxies}) async {
-    return await _show<List<String>?>(KeepTagsDialog(profile: profile, proxies: proxies));
+  Future<List<String>?> showKeepTags({
+    required ProfileEntity profile,
+    required List<ProfileProxy> proxies,
+    ChainType? hop,
+  }) async {
+    return await _show<List<String>?>(KeepTagsDialog(profile: profile, proxies: proxies, hop: hop));
   }
 
-  /// How a speed test of the proxy list runs, saved; true once saved. With [start], its button
-  /// starts the test. [count] is how many proxies the list has, when known.
-  Future<bool> showSpeedTest({int? count, bool start = true}) async {
-    return await _show<SpeedTestTarget?>(SpeedTestDialog(count: count, start: start)) != null;
+  /// The ones of [proxies] a routing rule names, by their names; null when dismissed.
+  Future<List<String>?> showRuleProxies({required List<RuleProxy> proxies, required Iterable<String> selected}) async {
+    return await _show<List<String>?>(RuleProxiesDialog(proxies: proxies, selected: selected));
+  }
+
+  /// How a speed test of the proxy list runs, saved: of all [proxies], when known, or of those not
+  /// tested yet; which, once saved, or null when dismissed. With [start], its button starts the test.
+  Future<SpeedTestTarget?> showSpeedTest({List<OutboundInfo>? proxies, bool start = true}) async {
+    return await _show<SpeedTestTarget?>(
+      SpeedTestDialog(
+        count: proxies?.length,
+        untested: proxies == null ? null : (direction) => withoutSpeed(proxies, direction).length,
+        start: start,
+      ),
+    );
   }
 
   /// The speed test of the proxy picker: of the [shown] proxies or the [chosen] ones; which, once
@@ -376,8 +393,9 @@ class DialogNotifier extends _$DialogNotifier {
   }
 
   /// Why a subscription could not be downloaded, in plain words; [action] is what failed.
-  Future<void> showDownloadFailure(ProfileDownloadFailure failure, {String? action}) async {
-    return await _show<void>(DownloadFailureDialog(failure: failure, action: action));
+  /// [gone] is the profile of it, when the dialog offers to delete that.
+  Future<void> showDownloadFailure(ProfileDownloadFailure failure, {String? action, ProfileEntity? gone}) async {
+    return await _show<void>(DownloadFailureDialog(failure: failure, action: action, gone: gone));
   }
 
   /// A profile that holds no config the app can read, with what was received in its details.
@@ -388,6 +406,9 @@ class DialogNotifier extends _$DialogNotifier {
   }) async {
     return await _show<void>(InvalidProfileDialog(failure: failure, received: received, action: action));
   }
+
+  /// The configs of a profile just saved that could not be read, each with its reason.
+  Future<void> showSkippedLinks(SkippedLinks skipped) => _show<void>(SkippedLinksDialog(skipped: skipped));
 
   /// Mode B: VPN needs elevated admin_bgservice.
   Future<VpnAdminBgDialogResult> showVpnAdminBgService({

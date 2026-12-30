@@ -1,23 +1,25 @@
 package com.hiddify.hiddify
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.telephony.TelephonyManager
 import android.util.Base64
 import android.view.Display
-import com.google.gson.Gson
-import com.google.gson.annotations.SerializedName
+import android.webkit.CookieManager
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
+import androidx.webkit.WebViewFeature
 import com.hiddify.hiddify.Application.Companion.packageManager
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -28,6 +30,7 @@ import io.flutter.plugin.common.PluginRegistry
 import io.flutter.plugin.common.StandardMethodCodec
 import com.hiddify.hiddify.utils.answer
 import com.hiddify.hiddify.utils.answerNow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
@@ -45,12 +48,11 @@ class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, 
         const val channelName = "com.hiddify.app/platform"
 
         const val REQUEST_IGNORE_BATTERY_OPTIMIZATIONS = 44
-        val gson = Gson()
 
         enum class Trigger(val method: String) {
             IsIgnoringBatteryOptimizations("is_ignoring_battery_optimizations"),
             RequestIgnoreBatteryOptimizations("request_ignore_battery_optimizations"),
-            GetInstalledPackages("get_installed_packages"),
+            InstalledPackageNames("installed_package_names"),
             GetPackagesIcon("get_package_icon"),
             IsTelevision("is_television"),
             IsFoldable("is_foldable"),
@@ -60,7 +62,12 @@ class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, 
             CanInstallApks("can_install_apks"),
             RegionHints("region_hints"),
             OpenVpnSettings("open_vpn_settings"),
+            OpenDateSettings("open_date_settings"),
             OpenFile("open_file"),
+            AppCrashesRecorded("app_crashes_recorded"),
+            OpenAppSettings("open_app_settings"),
+            SignInProxy("sign_in_proxy"),
+            SignInCookies("sign_in_cookies"),
         }
     }
 
@@ -106,12 +113,6 @@ class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, 
         return false
     }
 
-    data class AppItem(
-        @SerializedName("package-name") val packageName: String,
-        @SerializedName("name") val name: String,
-        @SerializedName("is-system-app") val isSystemApp: Boolean
-    )
-
     @SuppressLint("BatteryLife")
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -146,43 +147,17 @@ class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, 
                 }
             }
 
-            Trigger.GetInstalledPackages.method -> {
-                GlobalScope.launch {
+            // the names alone: an app's label is read from its package, and Android keeps every
+            // package it opened for that mapped, hundreds of megabytes with many apps
+            Trigger.InstalledPackageNames.method -> {
+                GlobalScope.launch(Dispatchers.IO) {
                     result.answer(call.method) {
-                        val flag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                            PackageManager.GET_PERMISSIONS or PackageManager.MATCH_UNINSTALLED_PACKAGES
+                        val packages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            packageManager.getInstalledPackages(PackageManager.PackageInfoFlags.of(0))
                         } else {
-                            @Suppress("DEPRECATION")
-                            PackageManager.GET_PERMISSIONS or PackageManager.GET_UNINSTALLED_PACKAGES
+                            packageManager.getInstalledPackages(0)
                         }
-                        val installedPackages =
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                packageManager.getInstalledPackages(
-                                    PackageManager.PackageInfoFlags.of(
-                                        flag.toLong()
-                                    )
-                                )
-                            } else {
-                                @Suppress("DEPRECATION")
-                                packageManager.getInstalledPackages(flag)
-                            }
-                        val list = mutableListOf<AppItem>()
-                        installedPackages.forEach {
-                            if (it.packageName != Application.application.packageName &&
-                                (it.requestedPermissions?.contains(Manifest.permission.INTERNET) == true
-                                        || it.packageName == "android")
-                            ) {
-                                list.add(
-                                    AppItem(
-                                        it.packageName,
-                                        it.applicationInfo?.loadLabel(packageManager).toString(),
-                                        (it.applicationInfo?.flags?.and(ApplicationInfo.FLAG_SYSTEM) == 1)
-                                    )
-                                )
-                            }
-                        }
-                        list.sortBy { it.name }
-                        gson.toJson(list)
+                        packages.map { it.packageName }
                     }
                 }
             }
@@ -204,6 +179,14 @@ class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, 
                     val byteArrayOutputStream = ByteArrayOutputStream()
                     bitmap.compress(Bitmap.CompressFormat.PNG, 100, byteArrayOutputStream)
                     Base64.encodeToString(byteArrayOutputStream.toByteArray(), Base64.NO_WRAP)
+                }
+            }
+
+            // the crash dialog lists the crash files once the exit reasons of earlier runs are in
+            // them (AppCrashRecorder.install writes them on a thread of its own)
+            Trigger.AppCrashesRecorded.method -> {
+                GlobalScope.launch(Dispatchers.IO) {
+                    result.answer(call.method) { AppCrashRecorder.awaitExitReasons(10_000) }
                 }
             }
 
@@ -250,6 +233,37 @@ class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, 
                 }
             }
 
+            // Android's date and time settings: only the system may change the time zone, so the leak test
+            // points the user there. Some TVs have no such page, and their settings open instead
+            Trigger.OpenDateSettings.method -> {
+                result.answerNow(call.method) {
+                    val context = activity ?: Application.application
+                    fun open(action: String) =
+                        context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    try {
+                        open(android.provider.Settings.ACTION_DATE_SETTINGS)
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        open(android.provider.Settings.ACTION_SETTINGS)
+                    }
+                    true
+                }
+            }
+
+            // Android's own page for Hiddify: its battery limits, and on some phones its autostart. The
+            // maker's autostart page has another address on every brand, so it is not opened directly
+            Trigger.OpenAppSettings.method -> {
+                result.answerNow(call.method) {
+                    val context = activity ?: Application.application
+                    context.startActivity(
+                        Intent(
+                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:${Application.application.packageName}")
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    true
+                }
+            }
+
             // a file of the app (a FilterNet report) in the app that views its type, a browser for
             // HTML: through the FileProvider, since a file:// path is refused on Android 7+. False
             // when no app takes it, and Dart shares it instead.
@@ -272,6 +286,32 @@ class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, 
                     } catch (e: android.content.ActivityNotFoundException) {
                         false
                     }
+                }
+            }
+
+            // Sends the pages of this app's WebViews (a VPN server's sign-in page) through the HTTP proxy
+            // on this port of 127.0.0.1; no port: directly again. False on a WebView too old for it.
+            Trigger.SignInProxy.method -> {
+                val port = call.argument<Int>("port")
+                val controls = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
+                Handler(Looper.getMainLooper()).post {
+                    result.runCatching {
+                        if (!controls) {
+                            success(false)
+                        } else if (port == null) {
+                            ProxyController.getInstance().clearProxyOverride({ it.run() }) { success(true) }
+                        } else {
+                            val config = ProxyConfig.Builder().addProxyRule("127.0.0.1:$port").build()
+                            ProxyController.getInstance().setProxyOverride(config, { it.run() }) { success(true) }
+                        }
+                    }.onFailure { result.error(call.method, it.message ?: it.toString(), null) }
+                }
+            }
+
+            // The Cookie header for a URL as it is: the webview plugin cuts a value at its last "=".
+            Trigger.SignInCookies.method -> {
+                result.answerNow(call.method) {
+                    CookieManager.getInstance().getCookie(call.argument<String>("url") ?: error("no url")) ?: ""
                 }
             }
 

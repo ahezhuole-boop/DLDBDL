@@ -41,19 +41,31 @@ Future<List<PlatformFile>> pickProfileFiles({TargetPlatform? platform}) {
   );
 }
 
-/// What the clipboard holds: a link or a config, or on desktop the image of a QR code.
+/// Adds what the clipboard holds: a link, several subscription links or a config, or on desktop the image of a
+/// QR code.
 Future<void> addFromClipboard(WidgetRef ref) async {
   final add = ref.read(addProfileNotifierProvider.notifier);
   final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
-  if (text.trim().isNotEmpty || !PlatformUtils.isDesktop) return add.addClipboard(text);
+  if (text.trim().isNotEmpty) return add.addClipboard(text);
+  if (!PlatformUtils.isDesktop) {
+    final t = ref.read(translationsProvider).requireValue;
+    return ref.read(inAppNotificationControllerProvider).showInfoToast(t.pages.profiles.addFrom.clipboardNoText);
+  }
   final codes = await ref.read(qrImageNotifierProvider.notifier).clipboard();
   if (codes == null) {
     final t = ref.read(translationsProvider).requireValue;
     return ref.read(inAppNotificationControllerProvider).showInfoToast(t.pages.profiles.addFrom.clipboardEmpty);
   }
-  for (final code in codes) {
-    await add.addClipboard(code);
-  }
+  await _addQrCodes(ref, codes);
+}
+
+/// Adds the texts of the QR [codes] in one go: the sheet closes on the first success, and an add
+/// started after it would be cancelled with the notifier a minute later.
+Future<void> _addQrCodes(WidgetRef ref, List<String> codes) async {
+  final add = ref.read(addProfileNotifierProvider.notifier);
+  if (codes.length == 1) return add.addClipboard(codes.single);
+  final name = ref.read(translationsProvider).requireValue.common.qrCode;
+  await add.addFiles([for (final (i, code) in codes.indexed) (name: '$name ${i + 1}', bytes: utf8.encode(code))]);
 }
 
 /// The desktop's paste shortcut, as the tooltip names it.
@@ -123,13 +135,8 @@ class FixBtns extends ConsumerWidget {
               icon: Icons.qr_code_scanner,
               tooltip: isDesktop ? t.pages.profiles.addFrom.screenTip : null,
               onTap: () async {
+                if (isDesktop) return _addQrCodes(ref, await ref.read(qrImageNotifierProvider.notifier).screen());
                 final add = ref.read(addProfileNotifierProvider.notifier);
-                if (isDesktop) {
-                  for (final code in await ref.read(qrImageNotifierProvider.notifier).screen()) {
-                    await add.addClipboard(code);
-                  }
-                  return;
-                }
                 final cr = await ref.read(dialogNotifierProvider.notifier).showQrScanner();
                 if (cr == null) return;
                 add.addClipboard(cr);

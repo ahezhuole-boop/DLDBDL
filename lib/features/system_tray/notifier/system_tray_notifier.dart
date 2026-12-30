@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/model/constants.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
+import 'package:hiddify/core/preferences/general_preferences.dart';
 import 'package:hiddify/core/router/go_router/go_router_notifier.dart';
 import 'package:hiddify/features/connection/model/connection_status.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
@@ -50,11 +53,55 @@ class SystemTrayNotifier extends _$SystemTrayNotifier with TrayListener, AppLogg
     ref.listen(ConfigOptions.serviceMode, (_, _) => _refreshLogged());
     // the kill switch connects in VPN mode whatever the mode says, which the icon shows
     ref.listen(ConfigOptions.killSwitch, (_, _) => _refreshLogged());
+    ref.listen(Preferences.trayModeLetter, (_, _) => _refreshLogged());
     // the profiles and the proxies of the submenus; a change the menu does not show (a ping) sets
     // no new menu, as [_shownMenu] tells
     ref.listen(profilesNotifierProvider, (_, _) => _refreshLogged());
-    ref.listen(proxiesOverviewNotifierProvider, (_, _) => _refreshLogged());
+    // The proxies are the whole proxy list, decoded and sorted each time the core sends it (about
+    // once a second while proxies are tested). Listened for good, it was kept for the app's whole
+    // run, also with the window hidden and the proxies page closed. Only Linux needs it so: its
+    // tray shows the menu set beforehand, with no event when it opens. Elsewhere the app opens the
+    // menu itself and loads the proxies then ([onTrayIconRightMouseDown]).
+    if (_proxiesFollowed) ref.listen(proxiesOverviewNotifierProvider, (_, _) => _refreshLogged());
     await _refresh();
+  }
+
+  /// Whether the menu follows the proxy list as it changes (see [build]).
+  static bool get _proxiesFollowed => PlatformUtils.isLinux;
+
+  /// The main group the menu's proxies submenu was made from: a proxy picked in the menu is picked
+  /// in that group.
+  OutboundGroup? _menuGroup;
+
+  /// Whether [_loadProxies] listens to the proxy list now.
+  bool _loadingProxies = false;
+
+  /// Whether the app's own menu (Windows, macOS) is open, or its click on the way. The menu then
+  /// stays as it is: a new one has new ids, so a click in the open one found no item, and it has no
+  /// proxies, as [_loadProxies] is done.
+  bool _menuHeld = false;
+  Timer? _menuRelease;
+
+  /// The system tells of a click just after the menu has closed.
+  static const _clickWait = Duration(milliseconds: 500);
+
+  /// Loads the proxy list for the menu about to open, and sets the menu with it. The list is
+  /// listened to only meanwhile; the proxies notifier keeps it a little longer by itself.
+  Future<void> _loadProxies() async {
+    if (!(ref.read(connectionNotifierProvider).value?.isRunning ?? false)) return;
+    _loadingProxies = true;
+    final loaded = Completer<void>();
+    final subscription = ref.listen(proxiesOverviewNotifierProvider, (_, next) {
+      if (next.value != null && !loaded.isCompleted) loaded.complete();
+    }, fireImmediately: true);
+    try {
+      // the menu opens without the proxies rather than wait long for a list that does not come
+      await loaded.future.timeout(const Duration(seconds: 2), onTimeout: () {});
+      await _refresh();
+    } finally {
+      _loadingProxies = false;
+      subscription.close();
+    }
   }
 
   // One update at a time, in order: the tray calls are asynchronous. A change that comes while one
@@ -99,18 +146,13 @@ class SystemTrayNotifier extends _$SystemTrayNotifier with TrayListener, AppLogg
     // Read AsyncValues directly (not .future): after disconnect the proxy
     // provider used to error while still holding a previous delay, and awaiting
     // .future could leave the tray on the old green/error mark.
-    final connection = ref.read(connectionNotifierProvider).value ?? const ConnectionStatus.disconnected();
+    final state = ref.read(connectionNotifierProvider);
+    final connection = state.value ?? const ConnectionStatus.disconnected();
     // the ping alone, which the tooltip shows: the rest of the active proxy is not the tray's
     final urlTestDelay = connection is Connected ? ref.read(activeProxyNotifierProvider).value?.urlTestDelay ?? 0 : 0;
-    // Dock/taskbar/tray mark: none when disconnected, error while the core waits for a ping,
-    // green once the core reports connected.
-    final badge = switch (connection) {
-      Connected() => DesktopBadgeStatus.ok,
-      Waiting() || NoAvailableProxies() => DesktopBadgeStatus.error,
-      _ => DesktopBadgeStatus.none,
-    };
-    // Update the Dock/taskbar mark before any other await so a cancelled rebuild
-    // (or a slow tray API) cannot leave a green dot after disconnect.
+    final badge = DesktopBadgeStatus.of(state);
+    // Update the Dock/taskbar icon before any other await so a cancelled rebuild
+    // (or a slow tray API) cannot leave it green after disconnect.
     if (badge != _shownBadge) {
       _shownBadge = badge;
       await DesktopStatusBadge.setStatus(badge);
@@ -121,10 +163,10 @@ class SystemTrayNotifier extends _$SystemTrayNotifier with TrayListener, AppLogg
     final shownMode = effectiveServiceMode(serviceMode, killSwitch: ref.read(ConfigOptions.killSwitch));
 
     final icon = (
-      _trayIconPath(connection, badge: badge, mode: shownMode),
+      _trayIconPath(badge, mode: ref.read(Preferences.trayModeLetter) ? shownMode : null),
       // Template mode on macOS forces monochrome menu-bar tint and strips color.
       // Only use it for the idle (disconnected) icon.
-      PlatformUtils.isMacOS && badge == DesktopBadgeStatus.none && connection is Disconnected,
+      PlatformUtils.isMacOS && badge == DesktopBadgeStatus.none,
     );
     if (icon != _shownIcon) {
       _shownIcon = icon;
@@ -152,8 +194,14 @@ class SystemTrayNotifier extends _$SystemTrayNotifier with TrayListener, AppLogg
       }
     }
     final profiles = ref.read(profilesNotifierProvider).value ?? const <ProfileEntity>[];
-    // the main group, not the one the proxies page switched to (a routing rule's)
-    final proxies = connection.isRunning ? ref.read(proxiesOverviewNotifierProvider.notifier).mainGroup : null;
+    if (_menuHeld) return; // refreshed once it has closed ([onTrayIconRightMouseDown])
+    // the main group, not the one the proxies page switched to (a routing rule's); read only while
+    // the tray keeps the list (Linux, or a menu being opened): a read alone would start the whole
+    // list's stream for nothing
+    final proxies = connection.isRunning && (_proxiesFollowed || _loadingProxies)
+        ? ref.read(proxiesOverviewNotifierProvider.notifier).mainGroup
+        : null;
+    _menuGroup = proxies;
     final menu = _trayMenu(connection, serviceMode, t, profiles: profiles, proxies: proxies);
     // what the menu says, which is all that tells two menus apart
     final menuText = _menuText(menu);
@@ -287,13 +335,14 @@ class SystemTrayNotifier extends _$SystemTrayNotifier with TrayListener, AppLogg
   static ServiceMode effectiveServiceMode(ServiceMode mode, {required bool killSwitch}) =>
       mode.effective(killSwitch: killSwitch);
 
-  /// The connected icon of [mode] (#2916): the green Hi with the mode's letter in a badge at its
-  /// top left, V (VPN), P (proxy), S (system proxy) or R (router). The color stays green: blue is
-  /// the idle icon's.
+  /// The connected icon: the green Hi, as blue is the idle icon's. With a [mode] (the setting
+  /// [Preferences.trayModeLetter], #2916) its small letter is at the top left, each in its own color:
+  /// V (VPN), P (proxy), S (system proxy) or R (router).
   @visibleForTesting
-  static String connectedIconPath(ServiceMode mode, {required bool isWindows}) {
+  static String connectedIconPath(ServiceMode? mode, {required bool isWindows}) {
     const images = Assets.images;
     return switch (mode) {
+      null => isWindows ? images.trayIconConnectedIco : images.trayIconConnectedPng.path,
       ServiceMode.tun => isWindows ? images.trayIconConnectedVpnIco : images.trayIconConnectedVpnPng.path,
       ServiceMode.proxy => isWindows ? images.trayIconConnectedProxyIco : images.trayIconConnectedProxyPng.path,
       ServiceMode.systemProxy =>
@@ -304,42 +353,23 @@ class SystemTrayNotifier extends _$SystemTrayNotifier with TrayListener, AppLogg
 
   /// Status-bar / system-tray icon for all desktops (macOS, Windows, Linux).
   ///
-  /// When [badge] is ok, the connected icon of [mode] ([connectedIconPath]); red Hi when error
-  /// (connected, no ping); idle theme icon when disconnected; red transitional while switching.
-  String _trayIconPath(ConnectionStatus status, {required DesktopBadgeStatus badge, required ServiceMode mode}) {
+  /// The logo in the color of [badge]; once connected the icon of [mode] ([connectedIconPath]).
+  String _trayIconPath(DesktopBadgeStatus badge, {required ServiceMode? mode}) {
     final isDarkMode = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
     const images = Assets.images;
     final isWindows = PlatformUtils.isWindows;
-    switch (badge) {
-      case DesktopBadgeStatus.ok:
-        return connectedIconPath(mode, isWindows: isWindows);
-      case DesktopBadgeStatus.error:
-        return isWindows ? images.trayIconDisconnectedIco : images.trayIconDisconnectedPng.path;
-      case DesktopBadgeStatus.none:
-        break;
-    }
-    switch (status) {
-      case Connecting():
-      case Waiting():
-      case NoAvailableProxies():
-      case Disconnecting():
-        return isWindows ? images.trayIconDisconnectedIco : images.trayIconDisconnectedPng.path;
-      case Connected():
-      case HotReloading():
-      case Disconnected():
-        // Light bar → darker glyph; dark bar → lighter glyph.
-        return isWindows
-            ? isDarkMode
-                  ? images.trayIconIco
-                  : images.trayIconDarkIco
-            : isDarkMode
-            ? images.trayIconPng.path
-            : images.trayIconDarkPng.path;
-    }
+    return switch (badge) {
+      DesktopBadgeStatus.ok => connectedIconPath(mode, isWindows: isWindows),
+      DesktopBadgeStatus.pending => isWindows ? images.trayIconPendingIco : images.trayIconPendingPng.path,
+      DesktopBadgeStatus.error => isWindows ? images.trayIconFailedIco : images.trayIconFailedPng.path,
+      // Light bar → darker glyph; dark bar → lighter glyph.
+      DesktopBadgeStatus.none when isDarkMode => isWindows ? images.trayIconIco : images.trayIconPng.path,
+      DesktopBadgeStatus.none => isWindows ? images.trayIconDarkIco : images.trayIconDarkPng.path,
+    };
   }
 
-  /// The tooltip: the status, and once connected the [mode] (its short name) and the ping, so the
-  /// mode can be read without telling the icon's colors apart.
+  /// The tooltip: the status, or that the connection failed, and once connected the [mode] (its short
+  /// name) and the ping, so all can be read without telling the icon's colors apart.
   @visibleForTesting
   static String trayTooltip(
     ConnectionStatus connection,
@@ -348,7 +378,8 @@ class SystemTrayNotifier extends _$SystemTrayNotifier with TrayListener, AppLogg
     required DesktopBadgeStatus badge,
     required String mode,
   }) {
-    final r = "${Constants.appName} - ${connection.present(t)}";
+    final status = badge == DesktopBadgeStatus.error ? t.connection.failed : connection.present(t);
+    final r = "${Constants.appName} - $status";
     if (badge == DesktopBadgeStatus.ok) {
       return '$r ($mode) : ${urlTestDelay}ms';
     }
@@ -375,7 +406,7 @@ class SystemTrayNotifier extends _$SystemTrayNotifier with TrayListener, AppLogg
       // a running connection follows the active profile (ConnectionNotifier)
       await selectProfile(ref.read, key.substring(_profilePrefix.length));
     } else if (key.startsWith(_proxyPrefix)) {
-      final group = ref.read(proxiesOverviewNotifierProvider.notifier).mainGroup;
+      final group = _menuGroup;
       if (group == null) return;
       final refusal = await selectProxyFromDesktop(ref, group.tag, key.substring(_proxyPrefix.length));
       if (refusal != null) {
@@ -428,8 +459,21 @@ class SystemTrayNotifier extends _$SystemTrayNotifier with TrayListener, AppLogg
     // focus on the taskbar: the arrow keys moved between tray icons and closed the menu, and a
     // click elsewhere did not close it (#2570). tray_manager 0.5 activates the window only when
     // asked; later versions always do, but need a newer Flutter.
-    // ignore: deprecated_member_use
-    await trayManager.popUpContextMenu(bringAppToFront: PlatformUtils.isWindows);
+    _menuRelease?.cancel();
+    _menuHeld = false;
+    if (!_proxiesFollowed) await _loadProxies();
+    _menuHeld = true;
+    try {
+      // returns once the menu has closed
+      // ignore: deprecated_member_use
+      await trayManager.popUpContextMenu(bringAppToFront: PlatformUtils.isWindows);
+    } finally {
+      _menuRelease?.cancel();
+      _menuRelease = Timer(_clickWait, () {
+        _menuHeld = false;
+        _refreshLogged();
+      });
+    }
   }
 }
 

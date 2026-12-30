@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:hiddify/core/app_info/app_info_provider.dart';
@@ -25,54 +24,20 @@ class AboutPage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider).requireValue;
     final appInfo = ref.watch(appInfoProvider).requireValue;
-    final appUpdate = ref.watch(appUpdateNotifierProvider);
-
-    ref.listen(appUpdateNotifierProvider, (_, next) async {
-      if (!context.mounted) return;
-      switch (next) {
-        case AppUpdateStateAvailable(:final versionInfo) || AppUpdateStateIgnored(:final versionInfo):
-          return await ref
-              .read(dialogNotifierProvider.notifier)
-              .showNewVersion(currentVersion: appInfo.presentVersion, newVersion: versionInfo, canIgnore: false);
-        case AppUpdateStateError(:final error):
-          return ref.read(inAppNotificationControllerProvider).showErrorToast(t.presentShortError(error));
-        case AppUpdateStateNotAvailable():
-          return ref.read(inAppNotificationControllerProvider).showSuccessToast(t.pages.about.notAvailableMsg);
-        default:
-          break;
-      }
-    });
 
     final conditionalTiles = [
       const ListTile(
         title: Text('多伦多不多了'),
         subtitle: Text('自由无罪 万物皆自由\n最大的愿望就是所有人都不需要使用VPN\n基于开源项目 Hiddify (https://github.com/hiddify/hiddify-app) 套壳改造，遵循 GPL-3.0 及上游附加条件。'),
       ),
-      if (appInfo.release.allowCustomUpdateChecker)
-        ListTile(
-          title: Text(t.pages.about.checkForUpdate),
-          trailing: switch (appUpdate) {
-            AppUpdateStateChecking() => const SizedBox(width: 24, height: 24, child: CircularProgressIndicator()),
-            _ => const Icon(Icons.sync_rounded),
-          },
-          onTap: () async {
-            await ref.read(appUpdateNotifierProvider.notifier).check();
-          },
-        ),
-      if (appInfo.release.allowCustomUpdateChecker)
-        SwitchListTile.adaptive(
-          title: Text(t.pages.about.betaUpdates),
-          subtitle: Text(t.pages.about.betaUpdatesMsg),
-          value: ref.watch(Preferences.betaUpdates),
-          onChanged: ref.read(Preferences.betaUpdates.notifier).update,
-        ),
-      if (appInfo.release.allowCustomUpdateChecker)
-        SwitchListTile.adaptive(
-          title: Text(t.pages.about.autoCheckUpdates),
-          subtitle: Text(t.pages.about.autoCheckUpdatesMsg),
-          value: ref.watch(Preferences.autoCheckUpdates),
-          onChanged: ref.read(Preferences.autoCheckUpdates.notifier).update,
-        ),
+      ListTile(
+        title: Text(t.pages.about.checkForUpdate),
+        subtitle: const Text('多伦多不多了官方发布页'),
+        trailing: const Icon(Icons.open_in_new_rounded),
+        onTap: () async {
+          await UriUtils.tryLaunch(Uri.parse(Constants.githubLatestReleaseUrl));
+        },
+      ),
       if (PlatformUtils.isDesktop)
         ListTile(
           title: Text(t.pages.about.openWorkingDir),
@@ -119,7 +84,15 @@ class AboutPage extends HookConsumerWidget {
                     children: [
                       Text(t.common.appTitle, style: Theme.of(context).textTheme.titleLarge),
                       const Gap(4),
-                      Text("${t.common.version} ${appInfo.presentVersion}"),
+                      Text.rich(
+                        TextSpan(
+                          text: "${t.common.version} ",
+                          children: [
+                            // in English in every language: in Persian it was "b6.۶.۲.۲"
+                            TextSpan(text: "\u2066${appInfo.presentVersion}\u2069", locale: const Locale("en")),
+                          ],
+                        ),
+                      ),
                       const Gap(2),
                       const BuildVersions(),
                     ],
@@ -173,6 +146,7 @@ class AboutPage extends HookConsumerWidget {
               ),
             ]),
           ),
+          SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom)),
         ],
       ),
     );

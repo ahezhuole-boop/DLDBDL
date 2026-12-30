@@ -14,6 +14,7 @@ import 'package:hiddify/features/app_based_routing/model/pkg_flag.dart';
 import 'package:hiddify/features/app_based_routing/overview/app_based_routing_notifier.dart';
 import 'package:hiddify/features/app_based_routing/overview/app_list_notifier.dart';
 import 'package:hiddify/features/app_based_routing/overview/auto_selection_notifier.dart';
+import 'package:hiddify/features/kill_switch/widget/kill_switch_controls.dart';
 import 'package:hiddify/features/proxy/active/ip_widget.dart';
 import 'package:hiddify/features/route_rules/notifier/rules_notifier.dart';
 import 'package:hiddify/features/route_rules/widget/rule_tile.dart';
@@ -52,6 +53,12 @@ class RoutingOptionsPage extends HookConsumerWidget {
               final notifier = ref.read(rulesNotifierProvider.notifier);
               final options = t.pages.settings.routing.routeRule.options;
               return <PopupMenuEntry>[
+                // which rule a site matches, tested on the connections page (#3079)
+                PopupMenuItem(
+                  onTap: () => context.goNamed('routeTest'),
+                  child: Text(t.pages.connections.testRoute),
+                ),
+                const PopupMenuDivider(),
                 PopupMenuItem(onTap: notifier.importRulesFromClipboard, child: Text(options.import.clipboard)),
                 PopupMenuItem(onTap: notifier.importRulesFromJsonFile, child: Text(options.import.file)),
                 const PopupMenuDivider(),
@@ -515,6 +522,25 @@ class _AutoSelectionIssue extends StatelessWidget {
 }
 
 /// Options for every rule, so they head the rules and can't be moved.
+/// The kill switch page's push switch, here too, as it is a routing choice (hiddify-app #3011).
+class _ApplePushOption extends ConsumerWidget {
+  const _ApplePushOption();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final k = ref.watch(translationsProvider).requireValue.pages.killSwitch;
+    final killSwitch = ref.watch(ConfigOptions.killSwitch);
+    final applePush = ref.watch(ConfigOptions.killSwitchApplePush);
+    return SwitchListTile.adaptive(
+      title: Text(k.applePush),
+      subtitle: Text(killSwitch ? k.applePushSubtitle : '${k.applePushSubtitle} ${k.applePushTurnsOn}'),
+      value: killSwitch && applePush,
+      // the container's: the page may be gone by the time the user answers the kill switch warning
+      onChanged: (value) => setKillSwitchApplePush(ProviderScope.containerOf(context, listen: false).read, value),
+    );
+  }
+}
+
 class _PinnedOptions extends ConsumerWidget {
   const _PinnedOptions();
 
@@ -572,6 +598,13 @@ class _PinnedOptions extends ConsumerWidget {
         ),
         divider,
         SwitchListTile.adaptive(
+          title: Text(routing.combineNetworks),
+          subtitle: Text(routing.combineNetworksHint),
+          value: ref.watch(ConfigOptions.combineNetworks),
+          onChanged: ref.read(ConfigOptions.combineNetworks.notifier).update,
+        ),
+        divider,
+        SwitchListTile.adaptive(
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -583,6 +616,7 @@ class _PinnedOptions extends ConsumerWidget {
           value: ref.watch(ConfigOptions.blockQuic),
           onChanged: ref.read(ConfigOptions.blockQuic.notifier).update,
         ),
+        if (PlatformUtils.isIOS) ...[divider, const _ApplePushOption()],
         if (PlatformUtils.isAndroid) ...[
           divider,
           _MenuOption(
@@ -602,7 +636,7 @@ class _PinnedOptions extends ConsumerWidget {
   }
 }
 
-/// Where the traffic no rule matches goes: the proxy, or direct so only the rules' traffic uses it.
+/// Where the traffic no rule matches goes: the proxy, direct so only the rules' traffic uses it, or blocked.
 class _DefaultOutboundOption extends ConsumerWidget {
   const _DefaultOutboundOption();
 

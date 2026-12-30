@@ -73,10 +73,13 @@ class ProfileParser with InfraLogger {
     'tls-tricks',
     'chain-status',
     'extra-security',
+    'unblocker',
     'keep-top',
+    'keep-top-max',
     'keep-top-quick',
     'keep-top-first-found',
     'keep-top-countries',
+    'keep-top-same-country',
     'keep-top-protocols',
     'keep-top-transports',
     'keep-top-security',
@@ -98,6 +101,36 @@ class ProfileParser with InfraLogger {
     'drop-insecure',
     'drop-duplicates',
   ];
+
+  /// The core's keys of what a chain hop runs of its profile (hiddify-core config.ChainProfileFilter).
+  static const hopFilterKeys = [
+    'keep-top',
+    'keep-top-max',
+    'keep-top-quick',
+    'keep-top-first-found',
+    'keep-top-countries',
+    'keep-top-same-country',
+    'keep-top-protocols',
+    'keep-top-transports',
+    'keep-top-security',
+    'keep-top-max-ping',
+    'keep-top-pinned',
+    'keep-tags',
+    ...filterKeys,
+  ];
+
+  /// [hopFilter] as the core takes it, read as a main profile's is: the subscription's `keep-top` counts
+  /// until the user chose.
+  static Map<String, dynamic> hopFilter({
+    required Map<String, dynamic>? populatedHeaders,
+    required UserOverride? hopFilter,
+  }) {
+    final all = jsonDecode(profileOverride(populatedHeaders: populatedHeaders, userOverride: hopFilter)) as Map;
+    return {
+      for (final key in hopFilterKeys)
+        if (all.containsKey(key)) key: all[key],
+    };
+  }
 
   /// The core's keys for the profile's filter in [userOverride] (hiddify-core config.FilteredProxies):
   /// only the rules that are set, the name patterns without blank ones.
@@ -341,7 +374,7 @@ class ProfileParser with InfraLogger {
         }
 
         try {
-          final link = line.trimRight();
+          final link = line.trim();
           final response = await _coreFetch(link, identity, cancel: cancelToken.whenCancel.then((_) {}));
           if (cancelToken.isCancelled) return;
           if (DownloadProblem.ofCore(response) case final problem?) throw StateError(problem.name);
@@ -350,7 +383,7 @@ class ProfileParser with InfraLogger {
           if (cancelToken.isCancelled) return;
           // the full url carries the user's token, so only the host is logged
           loggy.warning(
-            'dropped an inner subscription link that failed to download: ${Uri.tryParse(line.trimRight())?.host}',
+            'dropped an inner subscription link that failed to download: ${Uri.tryParse(line.trim())?.host}',
           );
           results[currentIndex] = '';
         }
@@ -368,8 +401,9 @@ class ProfileParser with InfraLogger {
   /// An http(s) line is a subscription link only when its URL has a path. HTTP proxy links have none: the core reads
   /// their options from the query.
   static bool _isSubscriptionLink(String line) {
-    if (!line.startsWith('http://') && !line.startsWith('https://')) return false;
-    final path = Uri.tryParse(line.trimRight())?.path ?? '';
+    final link = line.trim();
+    if (!link.startsWith('http://') && !link.startsWith('https://')) return false;
+    final path = Uri.tryParse(link)?.path ?? '';
     return path.isNotEmpty && path != '/';
   }
 
@@ -411,11 +445,9 @@ class ProfileParser with InfraLogger {
 
   static Map<String, dynamic> _parseHeadersFromContent(String content) {
     final headers = <String, dynamic>{};
-    final content_ = safeDecodeBase64(content);
-    final lines = content_.split("\n");
-    final linesToProcess = lines.length < 10 ? lines.length : 10;
-    for (int i = 0; i < linesToProcess; i++) {
-      final line = lines[i];
+    // blank lines, and what trimLeft drops before a line (spaces, a byte order mark), do not hide a header
+    final lines = safeDecodeBase64(content).split("\n").map((line) => line.trimLeft()).where((line) => line.isNotEmpty);
+    for (final line in lines.take(10)) {
       if (line.startsWith("#") || line.startsWith("//")) {
         final index = line.indexOf(':');
         if (index == -1) continue;
@@ -447,7 +479,9 @@ class ProfileParser with InfraLogger {
       final value = num.tryParse(parts[1].trim());
       map[key] = (value == null || !value.isFinite || value < 0) ? null : value.toInt();
     }
-    if (map case {"upload": final upload?, "download": final download?, "total": final total, "expire": var expire}) {
+    if (map case {"upload": final upload?, "download": final download?}) {
+      final total = map["total"];
+      var expire = map["expire"];
       final total1 = (total == null || total == 0) ? infiniteTrafficThreshold + 1 : total;
       // An expiry past the threshold is no expiry; it may also be beyond what DateTime holds.
       // One below [minimumExpireTimestamp] is no instant either (e.g. a duration such as `expire=7`):
@@ -469,8 +503,8 @@ class ProfileParser with InfraLogger {
   ///
   /// Prefers the RFC 5987 extended form `filename*=UTF-8''<percent-encoded>`,
   /// which is how servers send non-ASCII names (Persian, Chinese, emoji …),
-  /// and falls back to the plain quoted form `filename="name.txt"`. Returns ''
-  /// when neither is present or the extended value can't be decoded.
+  /// and falls back to the plain form, quoted (`filename="name.txt"`) or not. Returns ''
+  /// when none is present or the extended value can't be decoded.
   @visibleForTesting
   static String filenameFromContentDisposition(String header) {
     // filename*=charset'lang'<percent-encoded-value>; charset'lang' is optional here to
@@ -485,8 +519,12 @@ class ProfileParser with InfraLogger {
         }
       }
     }
-    if (RegExp('filename="([^"]*)"').firstMatch(header) case final m?) {
+    if (RegExp(r'filename\s*=\s*"([^"]*)"', caseSensitive: false).firstMatch(header) case final m?) {
       return m.group(1) ?? '';
+    }
+    // many servers leave the quotes out, also around a name with spaces
+    if (RegExp(r'filename\s*=\s*([^;"]+)', caseSensitive: false).firstMatch(header) case final m?) {
+      return m.group(1)?.trim() ?? '';
     }
     return '';
   }
@@ -502,6 +540,16 @@ class ProfileParser with InfraLogger {
       return utf8.decode(base64.decode(base64.normalize(value.trim()))).trim();
     } on FormatException {
       return '';
+    }
+  }
+
+  /// [part] of a link as its user reads it (`My%20VPN` is "My VPN"); as it is written when it is not
+  /// percent-encoded UTF-8, for a name must not fail the profile.
+  static String _decodedPart(String part) {
+    try {
+      return Uri.decodeComponent(part).trim();
+    } catch (_) {
+      return part;
     }
   }
 
@@ -526,15 +574,14 @@ class ProfileParser with InfraLogger {
         }
         if (profile case RemoteProfileEntity(:final url) when !isEncryptedLink(url)) {
           final uri = Uri.parse(url);
-          if (uri.fragment case final fragment when name.isBlank) {
-            name = fragment;
-          }
-          // a link without a path ends with its host, and the user name and password before it
-          // (https://user:pass@host): a password is not shown as the name
-          final shown = uri.userInfo.isEmpty ? url : uri.replace(userInfo: '').toString();
-          if (shown.split("/").lastOrNull case final part? when name.isBlank) {
-            final pattern = RegExp(r"\.(json|yaml|yml|txt)[\s\S]*");
-            name = part.replaceFirst(pattern, "");
+          if (name.isBlank) name = _decodedPart(uri.fragment);
+          // the last part of the path alone: the query may carry the subscription's token. A link without a path
+          // is named after its host, without the user name and password before it
+          if (name.isBlank) {
+            final part = uri.path.isEmpty
+                ? uri.replace(userInfo: '').authority
+                : _decodedPart(uri.path.split("/").last);
+            name = part.replaceFirst(RegExp(r"\.(json|yaml|yml|txt)$"), "");
           }
         }
         if (name.isBlank) {
@@ -753,7 +800,8 @@ class ProfileParser with InfraLogger {
   /// `size,sleep,method` or `tlshello,size,sleep`. Anything shorter, or a size
   /// or sleep that isn't a valid range, is incomplete and turns fragmentation
   /// off entirely rather than enabling it with half the values. Returns null
-  /// when the header can't be used.
+  /// when the header can't be used. As in a proxy link, only the ClientHello is
+  /// fragmented, whatever packets the user chose for their own setting.
   @visibleForTesting
   static Map<String, dynamic>? fragmentTricks(String? value) {
     if (value == null) return null;
@@ -763,8 +811,22 @@ class ProfileParser with InfraLogger {
     final size = leadingMethod ? parts[1] : parts[0];
     final sleep = leadingMethod ? parts[2] : parts[1];
     if (OptionalRange.tryParse(size) == null || OptionalRange.tryParse(sleep) == null) return null;
-    return {'enable-fragment': true, 'fragment-size': size, 'fragment-sleep': sleep};
+    return {
+      'enable-fragment': true,
+      'fragment-packets': 'tlshello',
+      'fragment-size': size,
+      'fragment-sleep': sleep,
+    };
   }
+
+  /// The extra security mode a profile asks for: the one it was added with
+  /// ([UserOverride.extraSecurity]), else the subscription's `extra-security` header; null for none.
+  static ChainMode? askedExtraSecurity({
+    required Map<String, dynamic>? populatedHeaders,
+    required UserOverride? userOverride,
+  }) =>
+      extraSecurityMode(userOverride?.extraSecurity) ??
+      extraSecurityMode(populatedHeaders?['extra-security']?.toString());
 
   static String profileOverride({
     required Map<String, dynamic>? populatedHeaders,
@@ -775,13 +837,16 @@ class ProfileParser with InfraLogger {
     // Consume the raw subscription inputs; the output config uses structured
     // keys, so these string values must not leak through unchanged.
     final fragmentInput = headers.remove('fragment')?.toString();
-    final extraSecurityInput = headers.remove('extra-security')?.toString();
+    headers.remove('extra-security');
+    headers.remove('unblocker');
     final keepTopInput = headers.remove('keep-top')?.toString();
     final blockQuicInput = headers.remove('block-quic')?.toString();
     // the user's choices only, never a subscription's
+    headers.remove('keep-top-max');
     headers.remove('keep-top-quick');
     headers.remove('keep-top-first-found');
     headers.remove('keep-top-countries');
+    headers.remove('keep-top-same-country');
     headers.remove('keep-top-protocols');
     headers.remove('keep-top-transports');
     headers.remove('keep-top-security');
@@ -789,10 +854,19 @@ class ProfileParser with InfraLogger {
     headers.remove('keep-top-pinned');
     filterKeys.forEach(headers.remove);
 
-    // extra-security: exactly one documented mode. The app's own setting takes
+    // chain-status: what the user chose for the profile wins, with the hop from the settings, or from
+    // the profile they picked for it.
+    // Otherwise extra-security: exactly one documented mode. The app's own setting takes
     // precedence over the subscription; an unrecognised value is ignored.
-    final mode = extraSecurityMode(userOverride?.extraSecurity) ?? extraSecurityMode(extraSecurityInput);
-    if (mode != null) {
+    if (userOverride?.chain case final chain?) {
+      headers['chain-status'] = chain.key;
+      if (userOverride?.chainProfileId case final id? when !chain.isOff()) {
+        headers[chain.isUnblocker() ? 'unblocker' : 'extra-security'] = {
+          'mode': ChainMode.profile.key,
+          'profile': {'id': id},
+        };
+      }
+    } else if (askedExtraSecurity(populatedHeaders: populatedHeaders, userOverride: userOverride) case final mode?) {
       headers['chain-status'] = ChainStatus.extraSecurity.key;
       headers['extra-security'] = {'mode': mode.key};
     }
@@ -821,6 +895,10 @@ class ProfileParser with InfraLogger {
 
     // keep-top: the user's choice, else the subscription's, else the fastest few; -1 runs every proxy
     headers['keep-top'] = userOverride?.keepTop ?? keepTopHeader(keepTopInput) ?? keepTopDefault;
+    // keep-top-max: of the working ones (keep-top -2), no more than this many run
+    if (userOverride?.keepTopMax case final most? when most > 0) {
+      headers['keep-top-max'] = most;
+    }
     // keep-top-quick: picks the fastest without testing every proxy, unless the user turned it off
     if (userOverride?.keepTopQuick ?? true) {
       headers['keep-top-quick'] = true;
@@ -832,6 +910,10 @@ class ProfileParser with InfraLogger {
     // keep-top-countries: only proxies of these countries are kept
     if (userOverride?.keepTopCountries case final countries? when countries.isNotEmpty) {
       headers['keep-top-countries'] = countries;
+    }
+    // keep-top-same-country: only proxies whose server is in the country of their exit are kept
+    if (userOverride?.keepTopSameCountry ?? false) {
+      headers['keep-top-same-country'] = true;
     }
     // keep-top-protocols, keep-top-transports: only proxies of these protocols and transports run
     if (userOverride?.keepTopProtocols case final protocols? when protocols.isNotEmpty) {

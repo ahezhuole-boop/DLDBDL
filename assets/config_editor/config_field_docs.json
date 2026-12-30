@@ -1878,6 +1878,14 @@
    "description": "Server name to verify the inner TLS server certificate.\n`remote_id`, or `server`, is used by default.",
    "label": "Server name"
   },
+  "ikev2-client.server_port": {
+   "description": "The server's IKE port. It is usually 500.",
+   "label": "Port"
+  },
+  "ikev2-client.transport": {
+   "description": "How the VPN packets travel: `udp`, `udp_encapsulation` (UDP on port 4500, for networks behind NAT) or `tcp`, for networks that block UDP. Leave the default unless the server needs another.",
+   "label": "Transport"
+  },
   "ikev2-server.client_certificate": {
    "description": "Trusted CA certificate line array to verify client certificates, in PEM format.",
    "label": "Client certificate"
@@ -2335,6 +2343,26 @@
   "naive.username": {
    "description": "Authentication username.",
    "label": "Username"
+  },
+  "openconnect.auth_group": {
+   "description": "The login group, when the server lists several. Write it as the server names it.",
+   "label": "Login group"
+  },
+  "openconnect.base_mtu": {
+   "description": "The MTU of the network under the VPN. Set a lower one, such as `1300`, when the VPN connects but large pages do not load. The default is 1406.",
+   "label": "Network MTU"
+  },
+  "openconnect.camouflage_secret": {
+   "description": "The camouflage secret of an ocserv server that looks like a normal website: what comes after `?` in its address, such as `https://vpn.example.com/?secret`. Leave it empty for other servers.",
+   "label": "Camouflage secret"
+  },
+  "openconnect.flavor": {
+   "description": "The kind of server: `anyconnect` (Cisco AnyConnect and ocserv), `gp` (GlobalProtect), `fortinet`, `f5`, `pulse` or `nc` (Juniper Network Connect). `anyconnect` is used by default.",
+   "label": "Server type"
+  },
+  "openconnect.server": {
+   "description": "The server's address, with its port when it is not 443, such as `vpn.example.com:8443`.",
+   "label": "Server"
   },
   "psiphon.allow_default_dns_resolver_with_bind_to_device": {
    "description": "Let Psiphon use the system DNS resolver while bound to a network interface.",
@@ -3934,6 +3962,13 @@
    "doc": "features/protocols/ssh",
    "kind": "outbound",
    "label": "SSH",
+   "site": "hiddify"
+  },
+  "sstp-client": {
+   "description": "A Microsoft VPN that runs inside HTTPS, as Windows servers offer.",
+   "doc": "features/protocols/sstp",
+   "kind": "endpoint",
+   "label": "SSTP",
    "site": "hiddify"
   },
   "sudoku": {

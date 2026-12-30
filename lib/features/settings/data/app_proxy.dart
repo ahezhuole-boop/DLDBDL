@@ -1,11 +1,10 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:hiddify/core/preferences/preferences_provider.dart';
 import 'package:hiddify/core/utils/proxy_secret.dart';
+import 'package:hiddify/features/settings/data/free_port.dart';
 import 'package:hiddify/hiddifycore/core_interface/core_ports.dart';
 import 'package:hiddify/utils/custom_loggers.dart';
-import 'package:hiddify/utils/platform_utils.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,6 +12,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// hiddify-core HiddifyOptions.AppProxyPort): a mixed port on loopback that always asks for its
 /// secret. Android leaves the app outside its own VPN, so what the app checks itself (the leak test)
 /// goes through the core by this port, without opening the user's local port to every other app.
+/// Elsewhere the options have it only while "Other traffic" is Block (ConfigOptions.defaultOutbound):
+/// the app is inside the VPN there, which would refuse its downloads as those of any app
+/// (connectionRouteOf).
 typedef AppProxy = ({int port, String secret});
 
 const _portKey = 'app_proxy_port';
@@ -20,20 +22,15 @@ const _secretKey = 'app_proxy_secret';
 
 final _logger = appLogger('AppProxy');
 
-/// A new port for the [AppProxy], out of the ranges the app's own ports use (12334…, 16756,
-/// 17078…18021).
-int _randomPort() => 20000 + Random.secure().nextInt(20000);
-
-/// The [AppProxy], on Android only: made once and kept, so the options of a running connection do
+/// The [AppProxy]: made once and kept, so the options of a running connection do
 /// not change when the app starts again. [ensureAppProxyPortFree] moves it before a connection
 /// when another app took its port.
-final appProxyProvider = Provider<AppProxy?>((ref) {
-  if (!PlatformUtils.isAndroid) return null;
+final appProxyProvider = Provider<AppProxy>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider).requireValue;
   final port = prefs.getInt(_portKey) ?? 0;
   final secret = prefs.getString(_secretKey) ?? '';
   if (port > 0 && secret.isNotEmpty) return (port: port, secret: secret);
-  final made = (port: _randomPort(), secret: generateProxySecret(length: 24));
+  final made = (port: randomAppPort(), secret: generateProxySecret(length: 24));
   // the cache holds them at once; they reach the disk a moment later
   unawaited(prefs.setInt(_portKey, made.port));
   unawaited(prefs.setString(_secretKey, made.secret));
@@ -45,7 +42,6 @@ final appProxyProvider = Provider<AppProxy?>((ref) {
 /// would fail, on every start, so a free port takes its place. The secret stays.
 Future<void> ensureAppProxyPortFree(Ref ref) async {
   final appProxy = ref.read(appProxyProvider);
-  if (appProxy == null) return;
   await moveAppProxyPortIfTaken(
     ref.read(sharedPreferencesProvider).requireValue,
     appProxy.port,
@@ -60,12 +56,11 @@ Future<void> moveAppProxyPortIfTaken(
   int port, {
   required Future<bool> Function(int port) isFree,
   required void Function() onMoved,
-  int Function() nextPort = _randomPort,
+  int Function() nextPort = randomAppPort,
 }) async {
   if (await isFree(port)) return;
-  for (var i = 0; i < 8; i++) {
-    final candidate = nextPort();
-    if (candidate == port || !await isFree(candidate)) continue;
+  final candidate = await findFreePort(except: {port}, isFree: isFree, nextPort: nextPort);
+  if (candidate != null) {
     _logger.info('the app port $port is taken by another app; using $candidate');
     await prefs.setInt(_portKey, candidate);
     onMoved();

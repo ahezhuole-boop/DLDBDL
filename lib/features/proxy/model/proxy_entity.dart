@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/model/constants.dart';
+import 'package:hiddify/features/chain/model/chain_enum.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hiddify/singbox/model/singbox_config_enum.dart';
 
@@ -51,9 +52,31 @@ bool isRuleGroupTag(String tag) => tag.contains('§rule-');
 /// Whether [tag] is the group of a chain hop that takes its proxies from another profile (hiddify-core
 /// chain_profile.go): "🔒 Extra Security · Profile §hide§" or "🔓 Unblocker · Profile §hide§". The
 /// user picks in it as in a rule's group: one of its proxies, or its auto group.
-bool isChainProfileGroupTag(String tag) {
-  final name = groupTagName(tag);
-  return name == '🔒 Extra Security · Profile' || name == '🔓 Unblocker · Profile';
+bool isChainProfileGroupTag(String tag) => chainProfileGroupHop(tag) != null;
+
+/// The hop whose group [tag] is, as in [isChainProfileGroupTag]; null for any other group.
+ChainType? chainProfileGroupHop(String tag) => switch (groupTagName(tag)) {
+  '🔒 Extra Security · Profile' => ChainType.extraSecurity,
+  '🔓 Unblocker · Profile' => ChainType.unblocker,
+  _ => null,
+};
+
+/// The hop of a proxy that a chain hop took from another profile, and the proxy's own tag in that
+/// profile: the core names it after its tag there, with the hop after a §, "name § 🔓 Unblocker ·
+/// Profile" (hiddify-core chain.go ChainProfileMemberTag). Null for any other tag, the main
+/// profile's proxies among them.
+({ChainType hop, String tag})? chainProfileMemberOf(String tag) {
+  const hidden = ' §hide§';
+  final name = tag.endsWith(hidden) ? tag.substring(0, tag.length - hidden.length) : tag;
+  for (final (hop, suffix) in const [
+    (ChainType.unblocker, ' § 🔓 Unblocker · Profile'),
+    (ChainType.extraSecurity, ' § 🔒 Extra Security · Profile'),
+  ]) {
+    if (name.endsWith(suffix) && name.length > suffix.length) {
+      return (hop: hop, tag: name.substring(0, name.length - suffix.length));
+    }
+  }
+  return null;
 }
 
 /// The name the app shows for a group: the core's own groups are tags in the config, shown by

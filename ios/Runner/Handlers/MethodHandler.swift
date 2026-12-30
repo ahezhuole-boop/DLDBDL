@@ -113,7 +113,8 @@ public class MethodHandler: NSObject, FlutterPlugin {
                 VPNConfig.shared.activeConfigPath = path
                 VPNConfig.shared.activeProfileName = name
                 VPNConfig.shared.grpcServiceModePort=grpcPort
-                
+                WidgetShared.saveStartedProfile(config: path)
+
                 do {
                     try await VPNManager.shared.setup()
                     try await VPNManager.shared.connect(
@@ -122,7 +123,8 @@ public class MethodHandler: NSObject, FlutterPlugin {
                         disableMemoryLimit: VPNConfig.shared.disableMemoryLimit
                     )
                 } catch {
-                    await mainResult(FlutterError(code: "SETUP_CONNECTION", message: error.localizedDescription, details: nil))
+                    let code = error is VPNPermissionError ? "VPN_PERMISSION" : "SETUP_CONNECTION"
+                    await mainResult(FlutterError(code: code, message: error.localizedDescription, details: nil))
                     return
                 }
                 await mainResult(true)
@@ -156,14 +158,16 @@ public class MethodHandler: NSObject, FlutterPlugin {
 //                await mainResult(true)
 //            }
         case "stop":
-            VPNManager.shared.disconnect()
-            result(true)
+            VPNManager.shared.disconnect(VPNStop(arguments: call.arguments)) {
+                DispatchQueue.main.async { result(true) }
+            }
         case "set_kill_switch":
             let args = call.arguments as? [String: Any]
             Task {
                 await VPNManager.shared.setKillSwitch(
                     on: args?["on"] as? Bool ?? false,
-                    allowLan: args?["allowLan"] as? Bool ?? true
+                    allowLan: args?["allowLan"] as? Bool ?? true,
+                    applePush: args?["applePush"] as? Bool ?? false
                 )
                 await mainResult(true)
             }
@@ -177,8 +181,15 @@ public class MethodHandler: NSObject, FlutterPlugin {
                 await mainResult(true)
             }
         case "reset":
-            VPNManager.shared.reset()
-            result(true)
+            Task {
+                do {
+                    try await VPNManager.shared.reset()
+                    await mainResult(true)
+                } catch {
+                    let code = error is VPNPermissionError ? "VPN_PERMISSION" : "RESET"
+                    await mainResult(FlutterError(code: code, message: error.localizedDescription, details: nil))
+                }
+            }
         default:
             result(FlutterMethodNotImplemented)
         }

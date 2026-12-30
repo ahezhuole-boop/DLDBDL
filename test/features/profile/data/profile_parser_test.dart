@@ -9,6 +9,7 @@ import 'package:hiddify/features/profile/data/profile_data_mapper.dart';
 import 'package:hiddify/features/profile/data/profile_parser.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
 import 'package:hiddify/features/profile/model/profile_failure.dart';
+import 'package:hiddify/singbox/model/singbox_config_enum.dart';
 import 'package:uuid/uuid.dart';
 
 /// Runs the real download → populate → parse flow for a remote profile from a
@@ -383,6 +384,24 @@ void main() {
       expect(ProfileParser.filenameFromContentDisposition(header), equals(persian));
     });
 
+    test("reads the plain unquoted form", () {
+      expect(
+        ProfileParser.filenameFromContentDisposition("attachment; filename=MyProfile.txt"),
+        equals("MyProfile.txt"),
+      );
+      expect(
+        ProfileParser.filenameFromContentDisposition("attachment; filename=My Profile.txt; size=3"),
+        equals("My Profile.txt"),
+      );
+    });
+
+    test("reads the quoted form in any case and with spaces around =", () {
+      expect(
+        ProfileParser.filenameFromContentDisposition('attachment; Filename = "My Profile.txt"'),
+        equals("My Profile.txt"),
+      );
+    });
+
     test("returns empty when no filename is present", () {
       expect(ProfileParser.filenameFromContentDisposition("attachment"), equals(""));
     });
@@ -469,6 +488,61 @@ void main() {
           "subscription-userinfo": "upload=100; download=200; total=1000; expire=1704054600",
         }),
         (rp) => expect(rp.subInfo!.download, equals(200)),
+      );
+    });
+
+    test("missing expire keeps usage info with no expiry", () {
+      // A real panel header: upload, download and total, no expire.
+      expectRemote(
+        parseRemoteWithHeaders({
+          "profile-title": "p",
+          "subscription-userinfo": "upload=322882069;download=32991859727;total=137438953472",
+        }),
+        (rp) {
+          expect(rp.subInfo!.upload, equals(322882069));
+          expect(rp.subInfo!.download, equals(32991859727));
+          expect(rp.subInfo!.total, equals(137438953472));
+          expect(rp.subInfo!.hasNoExpiry, isTrue);
+          expect(rp.subInfo!.isExpired, isFalse);
+          expect(
+            rp.subInfo!.expire,
+            equals(DateTime.fromMillisecondsSinceEpoch(ProfileParser.infiniteTimeThreshold * 1000)),
+          );
+        },
+      );
+    });
+
+    test("missing total is treated as unlimited", () {
+      expectRemote(
+        parseRemoteWithHeaders({
+          "profile-title": "p",
+          "subscription-userinfo": "upload=100;download=200;expire=1704054600",
+        }),
+        (rp) {
+          expect(rp.subInfo!.upload, equals(100));
+          expect(rp.subInfo!.download, equals(200));
+          expect(rp.subInfo!.total, equals(ProfileParser.infiniteTrafficThreshold + 1));
+          expect(rp.subInfo!.expire, equals(DateTime.fromMillisecondsSinceEpoch(1704054600 * 1000)));
+        },
+      );
+    });
+
+    test("only upload and download keep usage info and provider links", () {
+      expectRemote(
+        parseRemoteWithHeaders({
+          "profile-title": "p",
+          "subscription-userinfo": "upload=100;download=200",
+          "profile-web-page-url": validBaseUrl,
+          "support-url": validSupportUrl,
+        }),
+        (rp) {
+          expect(rp.subInfo!.upload, equals(100));
+          expect(rp.subInfo!.download, equals(200));
+          expect(rp.subInfo!.total, equals(ProfileParser.infiniteTrafficThreshold + 1));
+          expect(rp.subInfo!.hasNoExpiry, isTrue);
+          expect(rp.webPageUrl, equals(validBaseUrl));
+          expect(rp.supportUrl, equals(validSupportUrl));
+        },
       );
     });
 
@@ -658,6 +732,59 @@ void main() {
       );
     });
 
+    test("the url fragment is shown decoded, not percent-encoded", () {
+      expectRemote(parseRemoteWithHeaders({}, url: "https://example.com/sub#My%20VPN"), (rp) {
+        expect(rp.name, equals("My VPN"));
+      });
+    });
+
+    test("the name from the url path does not carry its query token", () {
+      expectRemote(parseRemoteWithHeaders({}, url: "https://example.com/sub?token=secret123"), (rp) {
+        expect(rp.name, equals("sub"));
+      });
+      expectRemote(parseRemoteWithHeaders({}, url: "https://example.com/?token=secret123"), (rp) {
+        expect(rp.name, equals("Remote Profile"));
+      });
+    });
+
+    test("a name from the url path is decoded, without its extension and query", () {
+      expectRemote(parseRemoteWithHeaders({}, url: "https://example.com/My%20VPN.txt?token=a/secret123"), (rp) {
+        expect(rp.name, equals("My VPN"));
+      });
+    });
+
+    test("a link without a path is named after its host alone", () {
+      expectRemote(parseRemoteWithHeaders({}, url: "https://user:pass@example.com:8443?token=secret123"), (rp) {
+        expect(rp.name, equals("example.com:8443"));
+      });
+    });
+
+    test("a name that is not percent-encoded UTF-8 does not fail the profile", () {
+      expectRemote(parseRemoteWithHeaders({}, url: "https://example.com/sub#%D3%E6"), (rp) {
+        expect(rp.name, equals("%D3%E6"));
+      });
+      expectRemote(parseRemoteWithHeaders({}, url: "https://example.com/%D3%E6?token=secret123"), (rp) {
+        expect(rp.name, equals("%D3%E6"));
+      });
+    });
+
+    test("a header right after a byte order mark is read", () {
+      final headers = ProfileParser.populateHeaders(content: "\uFEFF#profile-title: Marked\nvless://id@example.com:443");
+      expect(headers.getOrElse((l) => fail('populate failed: $l'))['profile-title'], equals('Marked'));
+    });
+
+    test("headers after many blank lines and spaces are read", () {
+      final headers = ProfileParser.populateHeaders(
+        content:
+            "${'\n' * 12}  #profile-title: Marked\n#subscription-userinfo: upload=1; download=2\nvless://id@example.com:443",
+      );
+      expect(headers.isRight(), isTrue);
+      headers.match((l) => fail('populate failed: $l'), (h) {
+        expect(h['profile-title'], equals('Marked'));
+        expect(h['subscription-userinfo'], equals('upload=1; download=2'));
+      });
+    });
+
     test("all-blank sources fall back to Remote Profile", () {
       expectRemote(
         parseRemoteWithHeaders({"content-disposition": whitespaceContentDisposition}),
@@ -720,6 +847,75 @@ void main() {
     });
   });
 
+  // #3124: a chain of the profile's own
+  group("profileOverride - the user's chain", () {
+    test("each choice is sent alone: the hop's mode comes from the settings", () {
+      for (final chain in ChainStatus.values) {
+        final o = decodeOverride(userOverride: UserOverride(chain: chain));
+        expect(o["chain-status"], equals(chain.key));
+        expect(o.containsKey("extra-security"), isFalse);
+      }
+    });
+
+    test("it wins over the subscription's header and the mode the profile was added with", () {
+      final o = decodeOverride(
+        headers: {"extra-security": "warp"},
+        userOverride: const UserOverride(extraSecurity: "psiphon", chain: ChainStatus.off),
+      );
+      expect(o["chain-status"], equals("off"));
+      expect(o.containsKey("extra-security"), isFalse);
+    });
+
+    test("without a choice nothing is sent, so the settings' chain runs", () {
+      expect(decodeOverride(userOverride: const UserOverride()).containsKey("chain-status"), isFalse);
+    });
+
+    test("a subscription can not choose it", () {
+      final o = decodeOverride(headers: {"chain": "unblocker", "unblocker": "warp"});
+      expect(o.containsKey("chain-status"), isFalse);
+      expect(o.containsKey("unblocker"), isFalse);
+    });
+
+    // #3133: the profile the hop goes through, for this profile alone
+    test("the profile picked for the hop is sent for the chain that is on, and only then", () {
+      const hop = {
+        "mode": "profile",
+        "profile": {"id": "b"},
+      };
+      Map<String, dynamic> sent(ChainStatus? chain) =>
+          decodeOverride(userOverride: UserOverride(chain: chain, chainProfileId: "b"));
+      expect(sent(ChainStatus.extraSecurity)["extra-security"], equals(hop));
+      expect(sent(ChainStatus.extraSecurity).containsKey("unblocker"), isFalse);
+      expect(sent(ChainStatus.unblocker)["unblocker"], equals(hop));
+      expect(sent(ChainStatus.unblocker).containsKey("extra-security"), isFalse);
+      for (final chain in [ChainStatus.off, null]) {
+        expect(sent(chain).containsKey("unblocker"), isFalse);
+        expect(sent(chain).containsKey("extra-security"), isFalse);
+      }
+    });
+
+    test("the picked hop keeps the settings' other options of the chain", () {
+      final merged = ProfileParser.applyProfileOverride(
+        {
+          "unblocker": {
+            "mode": "warp_auto",
+            "warp": {"mtu": 1280},
+            "profile": {"id": "a"},
+          },
+        },
+        ProfileParser.profileOverride(
+          populatedHeaders: null,
+          userOverride: const UserOverride(chain: ChainStatus.unblocker, chainProfileId: "b"),
+        ),
+      );
+      expect(merged["unblocker"], {
+        "mode": "profile",
+        "warp": {"mtu": 1280},
+        "profile": {"id": "b"},
+      });
+    });
+  });
+
   group("profileOverride - fragment header", () {
     test("empty fragment does not enable fragmentation", () {
       expect(decodeOverride(headers: {"fragment": ""}).containsKey("tls-tricks"), isFalse);
@@ -728,6 +924,7 @@ void main() {
     test("a full size,sleep,method triplet is applied", () {
       final tls = decodeOverride(headers: {"fragment": "2-4,10-20,tlshello"})["tls-tricks"] as Map;
       expect(tls["enable-fragment"], isTrue);
+      expect(tls["fragment-packets"], equals("tlshello"));
       expect(tls["fragment-size"], equals("2-4"));
       expect(tls["fragment-sleep"], equals("10-20"));
     });
@@ -753,7 +950,8 @@ void main() {
     test("UserOverride enables fragmentation with the user's own settings", () {
       final tls = decodeOverride(userOverride: const UserOverride(enableFragment: true))["tls-tricks"] as Map;
       expect(tls["enable-fragment"], isTrue);
-      // no size/sleep: the user's configured values apply
+      // no packets/size/sleep: the user's configured values apply
+      expect(tls.containsKey("fragment-packets"), isFalse);
       expect(tls.containsKey("fragment-size"), isFalse);
       expect(tls.containsKey("fragment-sleep"), isFalse);
     });

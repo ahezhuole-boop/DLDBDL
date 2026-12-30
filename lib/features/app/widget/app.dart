@@ -22,6 +22,7 @@ import 'package:hiddify/core/utils/low_battery.dart';
 import 'package:hiddify/core/widget/ambient_motion.dart';
 import 'package:hiddify/features/app_based_routing/overview/app_based_routing_notifier.dart';
 import 'package:hiddify/features/app_update/notifier/app_update_notifier.dart';
+import 'package:hiddify/features/app_update/notifier/app_updater.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/connection/widget/connection_wrapper.dart';
 import 'package:hiddify/features/crash_report/notifier/crash_report_notifier.dart';
@@ -104,18 +105,7 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         ref.read(crashReportNotifierProvider.notifier).checkOnStart();
       });
-      // outside a store, a new release is offered once a day, a while after the start
-      final updateCheck = Timer(const Duration(seconds: 20), () async {
-        final release = await ref.read(appUpdateNotifierProvider.notifier).checkOnStart();
-        if (release == null) return;
-        await ref
-            .read(dialogNotifierProvider.notifier)
-            .showNewVersion(
-              currentVersion: ref.read(appInfoProvider).requireValue.presentVersion,
-              newVersion: release,
-              canIgnore: true,
-            );
-      });
+      // DLDBDL: no upstream update check; our backend announcement prompts updates.
       // the Telegram channel is offered a few days after the first use, then once a month,
       // some minutes into a run so it does not meet the update or crash report dialogs
       final telegramOffer = Timer(_telegramOfferDelay, () async {
@@ -133,7 +123,6 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
         await ref.read(dialogNotifierProvider.notifier).showTelegramChannel();
       });
       return () {
-        updateCheck.cancel();
         telegramOffer.cancel();
       };
     }, const []);

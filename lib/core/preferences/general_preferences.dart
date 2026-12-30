@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:hiddify/core/logger/ring/log_ring.dart';
 import 'package:hiddify/core/model/region.dart';
@@ -48,6 +50,16 @@ abstract class Preferences {
   // core keeps the main group's last pick over the mode, also across a restart (#2522).
   static final autoModeSelectPending = PreferencesNotifier.create<bool, bool>("auto_mode_select_pending", false);
 
+  /// The user's last pick in each selectable proxy group, by group tag. On the desktop each service
+  /// mode can run its own core (the VPN service, the proxy engine), and each core remembers only the
+  /// picks made in it: this one is shared by them all (#3078).
+  static final selectedProxies = PreferencesNotifier.create<Map<String, String>, String>(
+    "selected_proxies",
+    const {},
+    mapFrom: (value) => Map<String, String>.from(jsonDecode(value) as Map),
+    mapTo: jsonEncode,
+  );
+
   // Set once the system's own screen recording prompt was shown: it shows only once, so after that
   // the app explains where to turn the permission on.
   static final screenRecordingAsked = PreferencesNotifier.create<bool, bool>("screen_recording_asked", false);
@@ -72,11 +84,16 @@ abstract class Preferences {
   static final lastSeenCrashReport = PreferencesNotifier.create<String, String>("last_seen_crash_report", "");
 
   /// When that report's crash happened (RFC 3339, UTC): a crash from before it is not offered
-  /// either, so an older report never comes back once a newer one was offered (#2852).
+  /// either, so an older report never comes back once a newer one was offered (#2852). The first
+  /// start of a new version sets it to its own time: older crashes are the old version's (#3037).
   static final lastSeenCrashAt = PreferencesNotifier.create<String, String>("last_seen_crash_at", "");
 
   /// The app version that last looked at the crash reports: a crash from an older version is dropped.
   static final crashReportsVersion = PreferencesNotifier.create<String, String>("crash_reports_version", "");
+
+  /// "Don't show again" on the dialog that says the device closed Hiddify: such an end of a run is
+  /// not shown any more; a crash still is.
+  static final hideClosedByDevice = PreferencesNotifier.create<bool, bool>("hide_closed_by_device", false);
 
   static final windowPosition = PreferencesNotifier.create<Offset?, String?>(
     "window_position",
@@ -102,10 +119,18 @@ abstract class Preferences {
     mapTo: (value) => "${value.width},${value.height}",
   );
 
+  /// Android: the exported shortcut activity connects and disconnects, for launchers' shortcuts,
+  /// Tasker and other apps; off, it only opens the app. Android cannot tell who asked, so it is all
+  /// or none. Read natively (Settings.externalControl).
+  static final externalControl = PreferencesNotifier.create<bool, bool>("external_control", true);
+
   static final silentStart = PreferencesNotifier.create<bool, bool>("silent_start", false);
 
   /// Desktop: a hidden window keeps its Dock icon (macOS) or its taskbar button (Windows, Linux).
   static final keepInDock = PreferencesNotifier.create<bool, bool>("keep_in_dock", false);
+
+  /// Desktop: the connected tray icon carries the service mode's letter.
+  static final trayModeLetter = PreferencesNotifier.create<bool, bool>("tray_mode_letter", false);
 
   static final disableMemoryLimit = PreferencesNotifier.create<bool, bool>(
     "disable_memory_limit",
@@ -132,9 +157,9 @@ abstract class Preferences {
     (ref) => ref.watch(perAppProxyEnabled) ? ref.watch(perAppProxyMode) : null,
   );
 
-  /// The rows the quick settings sheet shows, by key: `mode` and the QuickToggle keys (the kill
-  /// switch keeps its own ConfigOptions.killSwitchInQuickSettings). The defaults are the rows it
-  /// always had.
+  /// The rows the quick settings sheet shows, by key: `mode`, `combine` (ConfigOptions.combineNetworks)
+  /// and the QuickToggle keys (the kill switch keeps its own
+  /// ConfigOptions.killSwitchInQuickSettings). The defaults are the rows it always had.
   static final quickSettingsItems = PreferencesNotifier.create<List<String>, List<String>>(
     "quick_settings_items",
     <String>["mode", "lan", "extra", "unblocker"],

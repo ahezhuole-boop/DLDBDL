@@ -4,6 +4,7 @@ import 'package:hiddify/core/widget/ambient_motion.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/hiddifycore/hiddify_core_service_provider.dart';
 import 'package:hiddify/utils/utils.dart';
+import 'package:meta/meta.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:tray_manager/tray_manager.dart';
@@ -13,6 +14,9 @@ part 'window_notifier.g.dart';
 
 const minimumWindowSize = Size(368, 568);
 const defaultWindowSize = Size(868, 668);
+
+/// The title of the window of an app that is quitting: any but the one windows/runner looks for.
+const exitingTitle = 'Hiddify (closing)';
 
 @Riverpod(keepAlive: true)
 class WindowNotifier extends _$WindowNotifier with AppLogger {
@@ -183,7 +187,29 @@ class WindowNotifier extends _$WindowNotifier with AppLogger {
     }
   }
 
+  bool _exiting = false;
+
+  /// Whether the window goes before what [exit] waits for: the VPN service or the core, seconds when one is slow.
+  /// It stood there meanwhile, and Windows showed the app as frozen (#3145). Not on Linux: Flutter ended the process
+  /// with an abort in one of three quits when the window was destroyed just after it was hidden.
+  @visibleForTesting
+  static bool hidesOnExit = PlatformUtils.isWindows;
+
+  /// Quits the app.
   Future<void> exit() async {
+    if (_exiting) return;
+    _exiting = true;
+    if (hidesOnExit) {
+      seeWindow(hidden: true);
+      try {
+        // a copy started meanwhile looks for the window by its title. It must not bring this one back, but
+        // wait for this copy to end (windows/runner/main.cpp)
+        await windowManager.setTitle(exitingTitle);
+        await windowManager.hide();
+      } catch (e) {
+        loggy.warning("error hiding the window on quit", e);
+      }
+    }
     // A system VPN belongs to macOS and remains connected after the UI quits.
     // The Disconnect action still explicitly stops it and disables on demand.
     if (!ref.read(hiddifyCoreServiceProvider).core.persistsAfterAppExit) {
@@ -200,7 +226,10 @@ class WindowNotifier extends _$WindowNotifier with AppLogger {
     await ref.read(hiddifyCoreServiceProvider).core.shutdown().catchError((Object e) {
       loggy.warning("error stopping the core on quit", e);
     });
-    await trayManager.destroy();
+    // the app quits once: nothing before the last step may keep it from that
+    await trayManager.destroy().catchError((Object e) {
+      loggy.warning("error removing the tray icon on quit", e);
+    });
     await windowManager.destroy();
   }
 }

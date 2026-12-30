@@ -65,8 +65,29 @@ int getIndexOfBranch(bool isMobileBreakpoint, bool showProfilesAction, String na
     ? ['home', 'settings'].indexOf(name)
     : ['home', if (showProfilesAction) 'profiles', 'connections', 'settings', 'logs', 'about'].indexOf(name);
 
+/// The page [from] has in the other layout is at [to] in this one: a location kept from before the layout
+/// changed goes there. Without it the location is an error, whose page takes the place of the shell and
+/// closes every dialog.
+GoRoute _movedTo({required String from, required String to}) => GoRoute(
+  path: from,
+  redirect: (_, state) => state.pathParameters.entries.fold<String>(
+    to,
+    (path, parameter) => path.replaceFirst(':${parameter.key}', Uri.encodeComponent(parameter.value)),
+  ),
+);
+
+/// The routes, which are others on a phone, on a wider window and without any profile: they are made again
+/// when one of these changes (a rotated phone, a resized window, the first profile added).
+///
+/// Dialogs, bottom sheets and pages pushed on the root navigator belong to the page under them, the shell, and
+/// close with it. go_router takes a shell with another key for another page, so the new routes reuse the keys
+/// of the shell and of its branches, and every location of one layout exists in the other ([_movedTo]).
 @Riverpod(keepAlive: true)
 class RoutingConfigNotifier extends _$RoutingConfigNotifier {
+  final _shellKey = GlobalKey<StatefulNavigationShellState>(debugLabel: 'shell');
+  final _branchKeys = {for (final name in branchesScope.keys) name: GlobalKey<NavigatorState>(debugLabel: name)};
+  bool _routesMade = false;
+
   @override
   RoutingConfig build() {
     final isMobileBreakpoint = ref.watch(isMobileBreakpointProvider);
@@ -74,10 +95,16 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
     if (isMobileBreakpoint == true) {
       showProfilesAction = false;
     } else {
-      showProfilesAction = ref.watch(hasAnyProfileProvider).value ?? false;
+      final hasAnyProfile = ref.watch(hasAnyProfileProvider);
+      // the first routes wait until it is known which they are. Later ones do not: the loading page would
+      // take the place of the shell and close every dialog
+      if (!_routesMade && !hasAnyProfile.hasValue && !hasAnyProfile.hasError) return loadingConfig;
+      showProfilesAction = hasAnyProfile.value ?? false;
     }
     if (isMobileBreakpoint == null) return loadingConfig;
-    return RoutingConfig(
+    _routesMade = true;
+    late final RoutingConfig config;
+    return config = RoutingConfig(
       redirect: (context, state) {
         // fix path-parameters for deep link
         String? url;
@@ -95,11 +122,11 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
 
         if (!ref.read(Preferences.introCompleted)) {
           // Intro is not completed
-          return url != null ? '/intro?url=$url' : '/intro';
+          return url != null ? '/intro?url=${Uri.encodeComponent(url)}' : '/intro';
         } else if (state.matchedLocation == '/intro') {
           // Intro is completed
           // Current page in '/intro'
-          if (url != null && Uri.parse(url).host == 'import') {
+          if (url != null && LinkParser.isImport(url)) {
             WidgetsBinding.instance.addPostFrameCallback(
               (_) =>
                   ref.read(bottomSheetsNotifierProvider.notifier).showAddProfile(url: url, triggeredByDeepLink: true),
@@ -109,7 +136,7 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
         } else if (url != null && isHomeWidgetLink(Uri.parse(url))) {
           // A tap on a home screen widget
           return homeWidgetLinkLocation(ref, Uri.parse(url));
-        } else if (url != null && Uri.parse(url).host == 'import') {
+        } else if (url != null && LinkParser.isImport(url)) {
           // Auto import profile from url
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => ref.read(bottomSheetsNotifierProvider.notifier).showAddProfile(url: url, triggeredByDeepLink: true),
@@ -128,6 +155,7 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
       },
       routes: <RouteBase>[
         StatefulShellRoute.indexedStack(
+          key: _shellKey,
           builder: (_, _, navigationShell) => MyAdaptiveLayout(
             navigationShell: navigationShell,
             isMobileBreakpoint: isMobileBreakpoint,
@@ -135,6 +163,7 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
           ),
           branches: <StatefulShellBranch>[
             StatefulShellBranch(
+              navigatorKey: _branchKeys['home'],
               routes: <GoRoute>[
                 GoRoute(
                   name: 'home',
@@ -176,7 +205,6 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
                           state.pageKey,
                           ProfileDetailsPage(
                             id: state.pathParameters['id']!,
-                            cleanUp: state.uri.queryParameters['cleanUp'] == '1',
                           ),
                         ),
                       ),
@@ -186,6 +214,7 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
             ),
             if (showProfilesAction)
               StatefulShellBranch(
+                navigatorKey: _branchKeys['profiles'],
                 routes: <GoRoute>[
                   GoRoute(
                     name: 'profiles',
@@ -200,7 +229,6 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
                           state.pageKey,
                           ProfileDetailsPage(
                             id: state.pathParameters['id']!,
-                            cleanUp: state.uri.queryParameters['cleanUp'] == '1',
                           ),
                         ),
                       ),
@@ -210,6 +238,7 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
               ),
             if (!isMobileBreakpoint)
               StatefulShellBranch(
+                navigatorKey: _branchKeys['connections'],
                 routes: <GoRoute>[
                   GoRoute(
                     name: 'connections',
@@ -220,6 +249,7 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
                 ],
               ),
             StatefulShellBranch(
+              navigatorKey: _branchKeys['settings'],
               routes: <GoRoute>[
                 GoRoute(
                   name: 'settings',
@@ -259,6 +289,8 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
                             );
                           },
                           onExit: (context, state) async {
+                            // the page stays, only the routes were made again
+                            if (!identical(this.state, config)) return true;
                             final t = ref.read(translationsProvider).requireValue;
                             final orderId = int.tryParse(state.pathParameters['orderId']!);
                             final isRuleEdited = ref.read(isRuleEditedProvider(orderId));
@@ -294,6 +326,14 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
                               ),
                             ),
                           ],
+                        ),
+                        // the connections page, open on its route test; here at any
+                        // width, so back returns to the rules
+                        GoRoute(
+                          name: 'routeTest',
+                          path: 'route-test',
+                          pageBuilder: (_, state) =>
+                              customTransition(TransitionType.slide, state.pageKey, const ConnectionsPage(openRouteTest: true)),
                         ),
                         GoRoute(
                           name: 'appList',
@@ -373,6 +413,7 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
             ),
             if (!isMobileBreakpoint) ...[
               StatefulShellBranch(
+                navigatorKey: _branchKeys['logs'],
                 routes: <GoRoute>[
                   GoRoute(
                     name: 'logs',
@@ -382,6 +423,7 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
                 ],
               ),
               StatefulShellBranch(
+                navigatorKey: _branchKeys['about'],
                 routes: <GoRoute>[
                   GoRoute(
                     name: 'about',
@@ -393,6 +435,24 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
             ],
           ],
         ),
+        if (isMobileBreakpoint) ...[
+          _movedTo(from: '/profiles', to: '/home'),
+          _movedTo(from: '/profiles/profile-details/:id', to: '/home/profile-details/:id'),
+          _movedTo(from: '/connections', to: '/home/connections'),
+          _movedTo(from: '/logs', to: '/settings/logs'),
+          _movedTo(from: '/about', to: '/settings/about'),
+        ] else ...[
+          _movedTo(from: '/home/connections', to: '/connections'),
+          _movedTo(from: '/settings/logs', to: '/logs'),
+          _movedTo(from: '/settings/about', to: '/about'),
+          if (showProfilesAction)
+            _movedTo(from: '/home/profile-details/:id', to: '/profiles/profile-details/:id')
+          else ...[
+            _movedTo(from: '/home/profile-details/:id', to: '/home'),
+            _movedTo(from: '/profiles', to: '/home'),
+            _movedTo(from: '/profiles/profile-details/:id', to: '/home'),
+          ],
+        ],
         GoRoute(name: 'intro', path: '/intro', builder: (_, _) => const IntroPage()),
       ],
     );

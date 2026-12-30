@@ -178,6 +178,7 @@
         "untested": "por probar…",
         "modeTop": "Top $keep",
         "modeWorking": "Solo los que funcionan",
+        "modeWorkingMax": "Funcionan · hasta $n",
         "modeChosen": "Tu selección",
         "onlyAnswer": "Top $keep · solo $n responden",
         "working": "funciona",
@@ -188,6 +189,11 @@
         "failed": "No se pudo iniciar la prueba de velocidad",
         "hint": "Toca: velocidad de subida · Mantén: velocidad de descarga",
         "hintBoth": "Toca: ambas velocidades · Mantén: velocidad de descarga"
+      },
+      "speedCheck": {
+        "title": "Comprobación automática de velocidad",
+        "passed": "Superada en ${seconds} s",
+        "failed": "No superada"
       },
       "speedTest": {
         "title": "Prueba de velocidad",
@@ -212,7 +218,10 @@
         "cleared": "Borrados",
         "which": "Qué proxies",
         "shown": "Mostrados ($n)",
-        "chosen": "Elegidos ($n)"
+        "chosen": "Elegidos ($n)",
+        "untested": "Sin probar ($n)",
+        "parallel": "Proxies a la vez",
+        "parallelNote": "Probar varios a la vez es más rápido, pero comparten tu conexión a internet y cada uno muestra una velocidad menor. De uno en uno es lo más preciso."
       },
       "single": {
         "share": "Compartir",
@@ -290,6 +299,7 @@
         "clipboardTip": "Un enlace, una configuración o una imagen de código QR · $shortcut",
         "fileTip": "Un archivo de perfil o una imagen de código QR",
         "screenTip": "Elige un código QR en la pantalla",
+        "clipboardNoText": "Primero copia un enlace o una configuración",
         "clipboardEmpty": "Primero copia un enlace, una configuración o una imagen de código QR",
         "fileEmpty": "Este archivo no tiene ningún perfil ni código QR"
       },
@@ -318,6 +328,7 @@
           "success": "Perfil guardado"
         },
         "invalidUrl": "URL no válida",
+        "skippedLinks": "Configuraciones que no se pudieron leer: ${count}\n${reason}",
         "add": {
           "failure": "Error al añadir el perfil"
         },
@@ -376,22 +387,20 @@
         "adminPreferenceAskEachTime": "Preguntar cada vez",
         "adminPreferencePreferAdmin": "Usar siempre el permiso de administrador",
         "adminPreferencePreferNoAdmin": "Continuar siempre sin permiso de administrador",
-        "adminPreferenceReset": "Preguntar cada vez por el permiso de administrador"
+        "adminPreferenceReset": "Preguntar cada vez por el permiso de administrador",
+        "chainAppSetting": "Ajuste de la app ($value)",
+        "chainProfileDefault": "Predeterminado del perfil ($value)"
       },
       "filter": {
-        "title": "Filtro",
-        "subtitle": "Se aplica tras cada actualización de la suscripción",
         "keepNames": "Solo nombres que coincidan",
         "dropNames": "Quitar nombres que coincidan",
         "namesHint": "Uno por línea: texto o expresión regular",
-        "protocols": "Protocolos",
-        "countries": "Países (por la bandera del nombre)",
         "onlyThese": "Solo estos",
         "removeThese": "Quitar estos",
-        "dropInsecure": "Quitar proxies inseguros",
-        "dropDuplicates": "Quitar duplicados",
-        "dropDuplicatesHint": "El mismo proxy con otro nombre",
-        "noneLeft": "Si el filtro no deja ningún proxy, se usan todos."
+        "noneLeft": "Si el filtro no deja ningún proxy, se usan todos.",
+        "noneLeftNow": "El filtro no deja ningún proxy, así que se usan todos.",
+        "filteredOut": "Filtrado",
+        "filteredOutCount": "Filtrados: $count de $total. Siguen en el perfil, pero no se usan."
       }
     },
     "logs": {
@@ -460,11 +469,16 @@
         "enableAnalytics": "Activar análisis",
         "enableAnalyticsMsg": "Envía análisis e informes de fallos desde tu dispositivo para ayudar a mejorar la aplicación",
         "dynamicNotification": "Mostrar velocidad en la notificación",
+        "externalControl": "Control desde otras apps",
+        "externalControlMsg": "Los accesos directos, Tasker y otras apps pueden conectar y desconectar la VPN. Si se desactiva, solo abren Hiddify.",
         "hapticFeedback": "Respuesta háptica",
         "alwaysOnVpn": "VPN siempre activa",
         "actionAtClosing": "Al cerrar la ventana",
         "autoStart": "Iniciar al arrancar",
+        "autoStartMsg": "Se vuelve a conectar si estaba conectado al salir",
         "silentStart": "Iniciar minimizado",
+        "trayModeLetter": "Mostrar el modo en el icono de la bandeja",
+        "trayModeLetterMsg": "Al estar conectado, una letra pequeña indica el modo: V para VPN, P para proxy, S para proxy del sistema, R para router",
         "ignoreBatteryOptimizations": "Desactivar optimización de batería",
         "ignoreBatteryOptimizationsMsg": "Eliminar restricciones para un rendimiento óptimo de la VPN",
         "memoryLimit": "Límite de memoria",
@@ -656,16 +670,20 @@
         },
         "resolveDestination": "Resolver destino",
         "ipv6Route": "IPv6",
+        "combineNetworks": "Combinar conexiones a internet",
+        "combineNetworksHint": "Usa Wi-Fi, datos móviles y Ethernet a la vez para llegar a tus proxies. Consume datos móviles incluso con Wi-Fi.",
         "ipv6RouteHelpTitle": "¿Por qué IPv6 está desactivado?",
         "ipv6RouteTurnOnTitle": "¿Activar IPv6?",
         "ipv6RouteTurnOn": "Activar",
         "defaultOutbound": "Resto del tráfico",
-        "defaultOutboundHelp": "Adónde va el tráfico cuando ninguna regla de arriba coincide con él.\n\nProxy lo envía a través de tu servidor. Directo lo envía sin el proxy, así que solo usa el proxy el tráfico que tus reglas le envían.\n\nPara usar el proxy solo con algunas apps, agrega una regla con \"Salida si coincide\" en Proxy y los nombres de proceso de las apps, y luego elige Directo aquí. Los nombres se siguen resolviendo a través de tu servidor.",
+        "defaultOutboundHelp": "Adónde va el tráfico cuando ninguna regla de arriba coincide con él.\n\nProxy lo envía a través de tu servidor. Directo lo envía sin el proxy, así que solo usa el proxy el tráfico que tus reglas le envían. Bloquear lo rechaza, así que solo se conecta el tráfico que tus reglas envían al proxy o directo.\n\nPara usar el proxy solo con algunas apps, agrega una regla con \"Salida si coincide\" en Proxy y los nombres de proceso de las apps, y luego elige Directo aquí. Los nombres se siguen resolviendo a través de tu servidor.",
         "defaultOutboundModes": {
           "proxy": "Proxy",
           "direct": "Directo",
+          "block": "Bloquear",
           "proxyDescription": "El tráfico que no coincide con ninguna regla pasa por el proxy",
-          "directDescription": "Solo usa el proxy el tráfico que tus reglas le envían"
+          "directDescription": "Solo usa el proxy el tráfico que tus reglas le envían",
+          "blockDescription": "El tráfico que no coincide con ninguna regla se bloquea"
         },
         "ipv6RouteHelp": "La mayoría de los proxies no tienen IPv6 en su salida.\n\nUna conexión que el proxy no puede llevar se corta justo después de abrirse, y los navegadores nunca la reintentan por IPv4, así que Google y YouTube no cargan.\n\nSi lo activas, cada proxy se comprueba una vez en su prueba de conexión. IPv6 se usa solo a través de un proxy que lo admite; todo lo demás va por IPv4, sin que lo notes.\n\nIPv6 siempre viaja dentro de la VPN, nunca fuera de ella.",
         "ipv6Modes": {
@@ -680,6 +698,8 @@
       "dns": {
         "title": "DNS",
         "remoteDns": "DNS remoto",
+        "remoteDnsOnly": "Usar solo tu DNS remoto",
+        "remoteDnsOnlySubtitle": "No se usa ningún servidor DNS de respaldo para los sitios que pasan por el proxy. Si el tuyo deja de responder, no se abrirán.",
         "remoteDnsDomainStrategy": "Estrategia de dominio de DNS remoto",
         "directDns": "Resolución del servidor de salida (directo)",
         "directDnsDomainStrategy": "Estrategia de dominio de salida",
@@ -715,6 +735,7 @@
           "system": "Sistema",
           "gvisor": "gVisor"
         },
+        "tunNotWithKillSwitch": "Sistema y Mixto no funcionan con el kill switch",
         "mixedPort": "Puerto del proxy (SOCKS5/4, HTTP)",
         "tproxyPort": "Puerto de proxy transparente",
         "directPort": "Puerto directo",
@@ -725,6 +746,8 @@
         "closedInVpn": "cerrado en modo VPN, salvo si se comparte",
         "proxySecret": "Secreto del proxy",
         "noSecret": "Sin secreto: cualquier app o dispositivo que llegue al puerto puede usarlo",
+        "vpnNeedsSecret": "Define un secreto del proxy para compartir en modo VPN",
+        "killSwitchBlocksLan": "El kill switch bloquea la red local. Permítela allí para compartir",
         "generateSecret": "Generar uno nuevo",
         "removeSecret": "¿Quitar el secreto?",
         "removeSecretMsg": "Sin secreto, cualquier app de este dispositivo, y cualquier dispositivo de la red al compartir, puede usar el proxy sin usuario ni contraseña. Quítalo bajo tu propio riesgo.",
@@ -793,7 +816,8 @@
             "msg": "Añade un escudo adicional para mantener tus datos privados, incluso si tu perfil principal no es de confianza"
           },
           "mainProfile": {
-            "title": "Perfil principal"
+            "title": "Perfil principal",
+            "ownChain": "Este perfil tiene su propio ajuste"
           },
           "unblocker": {
             "title": "Desbloqueador",
@@ -1158,6 +1182,21 @@
       "notEncrypted": "Los registros no están cifrados",
       "title": "Hiddify se cerró por un fallo la última vez",
       "msg": "Envía un informe para que lo arreglemos. Los registros van incluidos.",
+      "closedByDeviceTitle": "Tu dispositivo cerró Hiddify",
+      "closedByDeviceMsg": "La VPN se detuvo, pero no fue un fallo de la aplicación. Para que siga activa, desactiva el ahorro de batería para Hiddify y permite el inicio automático si tu teléfono tiene ese ajuste.",
+      "closedByDeviceSteps": {
+        "msg": "La VPN también se detuvo. No fue un fallo de la aplicación. Para ayudar a que siga activa:",
+        "recents": "Mantenla en las apps recientes",
+        "recentsMsg": "No deslices Hiddify para cerrarla, o bloquéala ahí.",
+        "battery": "Batería",
+        "batteryMsg": "Deja que Hiddify funcione sin límites.",
+        "batteryButton": "Desactivar optimización",
+        "autostart": "Inicio automático",
+        "autostartMsg": "Permítelo, si tu teléfono tiene ese ajuste.",
+        "appSettings": "Abrir ajustes de la app",
+        "sendReport": "Enviar un informe",
+        "dontShowAgain": "No volver a mostrar"
+      },
       "sendHiddify": "Enviar a Hiddify",
       "sendHiddifyMsg": "La app sube el informe por sí sola",
       "sent": "Informe enviado. ¡Gracias!",
@@ -1175,10 +1214,13 @@
         "prepareFailed": "No se pudo preparar el informe. Vuelve atrás e inténtalo de nuevo.",
         "uploading": "Subiendo…",
         "save": "Guarda el informe",
-        "saveDesktopMsg": "Elige dónde guardarlo",
-        "saveMobileMsg": "En el menú, elige Save to Files o Downloads",
+        "saveMsg": "Elige dónde guardarlo",
         "openBot": "Abre el bot de soporte y toca Start",
         "openBotButton": "Abrir bot",
+        "sendToBot": "Envía el informe al bot",
+        "sendToBotMsg": "En el menú, elige Telegram y luego el bot",
+        "sendTelegram": "Enviar a Telegram",
+        "download": "Descargar",
         "openMail": "Abre tu app de correo",
         "openMailMsg": "Un mensaje nuevo para $address con el asunto ya escrito",
         "openMailButton": "Abrir correo",
@@ -1231,10 +1273,13 @@
       "pickByHand": "Elegir los proxies tú mismo",
       "region": "Región",
       "anyRegion": "Cualquier región",
+      "sameCountry": "Salida en el país del servidor",
+      "sameCountryHint": "Excluye los proxies cuyo servidor y salida están en países distintos, y algunos detrás de una CDN",
       "keepAnswering": "Mantener los que funcionan",
       "keepingAnswering": "Solo siguen activos los que funcionan",
       "answering": "Funcionan",
       "everyOne": "Todos",
+      "keepingFirst": "Quedan activos los primeros $n que funcionan, el resto en pausa",
       "quick": "Prueba rápida",
       "quickHint": "Se detiene al encontrar los más rápidos",
       "quickHelp": "¿Qué hace?",
@@ -1262,6 +1307,9 @@
       "wake": "Activar todos para probar",
       "offline": "Conéctate para ver su ping y probarlos.",
       "offlineTitle": "Sin conexión",
+      "otherProfileTitle": "No es el perfil activo",
+      "otherProfile": "Hay otro perfil activo. Cambia a este y conéctate para ver su ping.",
+      "switchProfile": "Cambiar",
       "shown": "$n mostrados",
       "noMatch": "Ningún proxy coincide",
       "chosenHint": "Toca un proxy de arriba para elegirlo",
@@ -1333,6 +1381,12 @@
     "errorDetails": "Detalles del error",
     "reconnect": "Reconectar",
     "reconnectMsg": "Reconectando para aplicar los cambios…",
+    "forwarding": {
+      "title": "El reenvío de IP de Windows bloquea la VPN",
+      "message": "Está activado en «${adapter}». Al desactivarlo, se detienen la zona con cobertura inalámbrica móvil y el uso compartido de Internet en él. Hiddify lo vuelve a activar al desconectarte.",
+      "turnOff": "Desactivar",
+      "failed": "No se pudo desactivar el reenvío de IP. Desactiva la zona con cobertura inalámbrica móvil en la Configuración de Windows e inténtalo de nuevo."
+    },
     "health": {
       "title": "Comprobación de conexión",
       "allGood": "Tu tráfico pasa",
@@ -1518,6 +1572,10 @@
       "missingPrivilegeMsg": "El modo VPN no puede iniciarse. Reinicia la aplicación como administrador o cambia el modo de servicio.",
       "tunAddressInUse": "Hay otra VPN activa",
       "tunAddressInUseMsg": "El modo VPN no puede iniciarse. Desactiva la otra VPN o cambia el modo de servicio.",
+      "portUnavailable": "El puerto ${port} no está disponible",
+      "portUnavailableMsg": "El sistema u otra aplicación lo está usando. Elige otro puerto en los ajustes.",
+      "portUnavailableOffer": "El sistema u otra aplicación lo está usando. Hiddify puede usar el puerto ${newPort} en su lugar. Las aplicaciones y los dispositivos que configuraste con el puerto ${port} necesitan el nuevo.",
+      "usePort": "Usar el puerto ${port}",
       "invalidConfigOptions": "Opciones de configuración no válidas",
       "invalidConfig": "Configuración no válida",
       "missingConfig": "Falta la configuración de este perfil. Actualiza el perfil o añádelo de nuevo."

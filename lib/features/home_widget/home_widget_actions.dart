@@ -5,6 +5,9 @@ import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/core/preferences/general_preferences.dart';
 import 'package:hiddify/features/app_based_routing/overview/app_based_routing_notifier.dart';
+import 'package:hiddify/features/chain/notifier/chain_hop_filters.dart';
+import 'package:hiddify/features/chain/notifier/active_chain.dart';
+import 'package:hiddify/features/chain/notifier/chain_switch.dart';
 import 'package:hiddify/features/connection/data/connection_repository.dart';
 import 'package:hiddify/features/kill_switch/widget/kill_switch_controls.dart';
 import 'package:hiddify/features/profile/data/profile_data_providers.dart';
@@ -14,6 +17,7 @@ import 'package:hiddify/features/profile/notifier/profile_notifier.dart';
 import 'package:hiddify/features/settings/data/config_option_data_providers.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/singbox/model/singbox_config_enum.dart';
+import 'package:hiddify/singbox/model/singbox_config_option.dart';
 import 'package:hiddify/utils/utils.dart';
 
 final _log = appLogger('HomeWidgetActions');
@@ -43,8 +47,8 @@ enum QuickToggle {
 /// Whether [toggle] is on now. Proxy and system proxy count as on for [QuickToggle.mode]: the
 /// button says "proxy mode".
 bool quickToggleOn(ProviderReader read, QuickToggle toggle) => switch (toggle) {
-  QuickToggle.extraSecurity => read(ConfigOptions.chainStatus).isExtraSecurity(),
-  QuickToggle.unblocker => read(ConfigOptions.chainStatus).isUnblocker(),
+  QuickToggle.extraSecurity => read(activeChainProvider).status.isExtraSecurity(),
+  QuickToggle.unblocker => read(activeChainProvider).status.isUnblocker(),
   QuickToggle.ipv6 => read(ConfigOptions.ipv6Mode) != IPv6Mode.ipv4Only,
   QuickToggle.bypassApps => read(Preferences.perAppProxyEnabled),
   QuickToggle.lanSharing => read(ConfigOptions.allowConnectionFromLan),
@@ -63,14 +67,34 @@ Set<QuickToggle> widgetTogglesNeedingApp(ProviderReader read) {
     final consent? => !read(consent),
     null => false,
   };
+  final chain = read(activeChainProvider);
   return {
-    if (termsMissing(read(ConfigOptions.extraSecurityMode))) QuickToggle.extraSecurity,
-    if (termsMissing(read(ConfigOptions.unblockerMode))) QuickToggle.unblocker,
+    if (termsMissing(chain.extraSecurityMode)) QuickToggle.extraSecurity,
+    if (termsMissing(chain.unblockerMode)) QuickToggle.unblocker,
     if (!read(ConfigOptions.killSwitch)) QuickToggle.killSwitch,
     if (!quickToggleOn(read, QuickToggle.mode) &&
         (read(ConfigOptions.killSwitch) || !read(ConfigOptions.hideLocalProxyOnPick)))
       QuickToggle.mode,
   };
+}
+
+/// The provider (WARP, Psiphon) whose terms [uri], a widget's `toggle/<key>/on` link, still needs
+/// agreed to before it turns extra security or the unblocker on; null when it needs none. The
+/// widget opens the app for such a tap (widgetTogglesNeedingApp), and the app asks for them first.
+ChainMode? chainTermsNeededFor(ProviderReader read, Uri uri) {
+  final toggle = QuickToggle.fromKey(uri.pathSegments.elementAtOrNull(1) ?? '');
+  final ChainMode mode;
+  switch (toggle) {
+    case QuickToggle.extraSecurity:
+      mode = read(activeChainProvider).extraSecurityMode;
+    case QuickToggle.unblocker:
+      mode = read(activeChainProvider).unblockerMode;
+    default:
+      return null;
+  }
+  if (uri.pathSegments.elementAtOrNull(2) != 'on' || quickToggleOn(read, toggle!)) return null;
+  final consent = Preferences.chainConsent(mode);
+  return consent != null && !read(consent) ? mode : null;
 }
 
 /// Turns [toggle] the other way, through the same steps as its row in the app: the chain has
@@ -81,9 +105,9 @@ Future<void> flipQuickToggle(ProviderReader read, QuickToggle toggle) async {
   final on = quickToggleOn(read, toggle);
   switch (toggle) {
     case QuickToggle.extraSecurity:
-      await read(ConfigOptions.chainStatus.notifier).update(on ? ChainStatus.off : ChainStatus.extraSecurity);
+      await read(chainSwitchProvider).set(on ? ChainStatus.off : ChainStatus.extraSecurity);
     case QuickToggle.unblocker:
-      await read(ConfigOptions.chainStatus.notifier).update(on ? ChainStatus.off : ChainStatus.unblocker);
+      await read(chainSwitchProvider).set(on ? ChainStatus.off : ChainStatus.unblocker);
     case QuickToggle.ipv6:
       // on is the default preference that still carries IPv6, IPv4 first
       await read(ConfigOptions.ipv6Mode.notifier).update(on ? IPv6Mode.ipv4Only : IPv6Mode.preferIPv4);
@@ -160,15 +184,17 @@ Future<void> selectProfile(ProviderReader read, String id) async {
 const coreStartOptionsFile = 'core_start_options.json';
 
 /// The options the app connects [profile] with (ConnectionRepository), as the core takes them.
-Future<String> coreOptionsJson(ProviderReader read, ProfileEntity profile) async {
-  final options = await withChainProfileContentFrom(
-    read(
-      configOptionRepositoryProvider,
-    ).fullOptionsOverrided(profile.profileOverride()).getOrElse((l) => throw StateError('options: $l')),
-    read(profilePathResolverProvider),
-  );
-  return jsonEncode(options.toJson());
-}
+Future<String> coreOptionsJson(ProviderReader read, ProfileEntity profile) async =>
+    jsonEncode((await coreOptions(read, profile)).toJson());
+
+/// The options a connection to [profile] runs with.
+Future<SingboxConfigOption> coreOptions(ProviderReader read, ProfileEntity profile) => withChainProfileContentFrom(
+  read(
+    configOptionRepositoryProvider,
+  ).fullOptionsOverrided(profile.profileOverride()).getOrElse((l) => throw StateError('options: $l')),
+  read(profilePathResolverProvider),
+  read(chainHopFiltersProvider).of,
+);
 
 /// Keeps [json] as the [coreStartOptionsFile], whole: the service never reads half of it.
 Future<void> writeCoreStartOptions(Directory baseDir, String json) async {

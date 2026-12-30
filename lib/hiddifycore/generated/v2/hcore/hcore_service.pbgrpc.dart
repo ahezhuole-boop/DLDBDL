@@ -436,6 +436,49 @@ class CoreClient extends $grpc.Client {
     return $createUnaryCall(_$getCoreVersion, request, options: options);
   }
 
+  /// Turns IPv4 forwarding off on the adapter EGRESS_FORWARDING_ON named, until the core stops, then
+  /// tests the proxies again. It ends a mobile hotspot or a shared connection on that adapter, so the
+  /// app calls it only when the user asks. Needs the administrator rights a VPN core has. A failure is
+  /// a response with code FAILED, not a gRPC error.
+  $grpc.ResponseFuture<$1.Response> disableEgressForwarding(
+    $1.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$disableEgressForwarding, request, options: options);
+  }
+
+  /// Answers the form the VPN server of a proxy waits with (OutboundInfo.auth_challenge). The outcome
+  /// comes with the outbounds info: the proxy connects, or shows the next form. A failure, such as a
+  /// form the server no longer waits for, is a response with code FAILED, not a gRPC error.
+  $grpc.ResponseFuture<$1.Response> answerAuthChallenge(
+    $0.AnswerAuthChallengeRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$answerAuthChallenge, request, options: options);
+  }
+
+  /// Opens an HTTP proxy on 127.0.0.1 for the page of AuthChallenge.browser, for as long as the call is open. The
+  /// page takes the way of the VPN's own login: without it, it would go into the VPN that waits for it.
+  $grpc.ResponseStream<$0.SignInProxyInfo> signInProxy(
+    $0.SignInProxyRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createStreamingCall(
+        _$signInProxy, $async.Stream.fromIterable([request]),
+        options: options);
+  }
+
+  /// Tells the tag a running proxy has in its profile as saved, to share or edit it: a proxy keeps the tag
+  /// it runs with when an update of the profile renames or renumbers it. For a proxy a chain hop
+  /// took from another profile, that profile's content is given. A proxy
+  /// not found is a response with its error set, not a gRPC error.
+  $grpc.ResponseFuture<$0.TagInProfileResponse> tagInProfile(
+    $0.TagInProfileRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$tagInProfile, request, options: options);
+  }
+
   // method descriptors
 
   static final _$start = $grpc.ClientMethod<$0.StartRequest, $0.CoreInfoResponse>(
@@ -565,6 +608,22 @@ class CoreClient extends $grpc.Client {
       ($0.AppControlRequest value) => value.writeToBuffer(), $0.AppControlResponse.fromBuffer);
   static final _$getCoreVersion = $grpc.ClientMethod<$1.Empty, $0.CoreVersionResponse>(
       '/hcore.Core/GetCoreVersion', ($1.Empty value) => value.writeToBuffer(), $0.CoreVersionResponse.fromBuffer);
+  static final _$disableEgressForwarding = $grpc.ClientMethod<$1.Empty, $1.Response>(
+      '/hcore.Core/DisableEgressForwarding', ($1.Empty value) => value.writeToBuffer(), $1.Response.fromBuffer);
+  static final _$answerAuthChallenge = $grpc.ClientMethod<$0.AnswerAuthChallengeRequest, $1.Response>(
+      '/hcore.Core/AnswerAuthChallenge',
+      ($0.AnswerAuthChallengeRequest value) => value.writeToBuffer(),
+      $1.Response.fromBuffer);
+  static final _$signInProxy =
+      $grpc.ClientMethod<$0.SignInProxyRequest, $0.SignInProxyInfo>(
+          '/hcore.Core/SignInProxy',
+          ($0.SignInProxyRequest value) => value.writeToBuffer(),
+          $0.SignInProxyInfo.fromBuffer);
+  static final _$tagInProfile =
+      $grpc.ClientMethod<$0.TagInProfileRequest, $0.TagInProfileResponse>(
+          '/hcore.Core/TagInProfile',
+          ($0.TagInProfileRequest value) => value.writeToBuffer(),
+          $0.TagInProfileResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('hcore.Core')
@@ -878,6 +937,38 @@ abstract class CoreServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $1.Empty.fromBuffer(value),
         ($0.CoreVersionResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$1.Empty, $1.Response>(
+        'DisableEgressForwarding',
+        disableEgressForwarding_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $1.Empty.fromBuffer(value),
+        ($1.Response value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.AnswerAuthChallengeRequest, $1.Response>(
+        'AnswerAuthChallenge',
+        answerAuthChallenge_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.AnswerAuthChallengeRequest.fromBuffer(value),
+        ($1.Response value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SignInProxyRequest, $0.SignInProxyInfo>(
+        'SignInProxy',
+        signInProxy_Pre,
+        false,
+        true,
+        ($core.List<$core.int> value) =>
+            $0.SignInProxyRequest.fromBuffer(value),
+        ($0.SignInProxyInfo value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.TagInProfileRequest, $0.TagInProfileResponse>(
+            'TagInProfile',
+            tagInProfile_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.TagInProfileRequest.fromBuffer(value),
+            ($0.TagInProfileResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.CoreInfoResponse> start_Pre($grpc.ServiceCall $call, $async.Future<$0.StartRequest> $request) async {
@@ -1207,4 +1298,36 @@ abstract class CoreServiceBase extends $grpc.Service {
   }
 
   $async.Future<$0.CoreVersionResponse> getCoreVersion($grpc.ServiceCall call, $1.Empty request);
+
+  $async.Future<$1.Response> disableEgressForwarding_Pre(
+      $grpc.ServiceCall $call, $async.Future<$1.Empty> $request) async {
+    return disableEgressForwarding($call, await $request);
+  }
+
+  $async.Future<$1.Response> disableEgressForwarding($grpc.ServiceCall call, $1.Empty request);
+
+  $async.Future<$1.Response> answerAuthChallenge_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.AnswerAuthChallengeRequest> $request) async {
+    return answerAuthChallenge($call, await $request);
+  }
+
+  $async.Future<$1.Response> answerAuthChallenge(
+      $grpc.ServiceCall call, $0.AnswerAuthChallengeRequest request);
+
+  $async.Stream<$0.SignInProxyInfo> signInProxy_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.SignInProxyRequest> $request) async* {
+    yield* signInProxy($call, await $request);
+  }
+
+  $async.Stream<$0.SignInProxyInfo> signInProxy(
+      $grpc.ServiceCall call, $0.SignInProxyRequest request);
+
+  $async.Future<$0.TagInProfileResponse> tagInProfile_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.TagInProfileRequest> $request) async {
+    return tagInProfile($call, await $request);
+  }
+
+  $async.Future<$0.TagInProfileResponse> tagInProfile(
+      $grpc.ServiceCall call, $0.TagInProfileRequest request);
 }

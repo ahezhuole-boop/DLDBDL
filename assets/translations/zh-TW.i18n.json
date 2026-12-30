@@ -133,6 +133,7 @@
       },
       "delay": {
         "result": "延遲：${delay}毫秒",
+        "ping": "${ms} 毫秒",
         "timeout": "延遲測試超時",
         "unavailable": "無法使用",
         "testing": "延遲：測試中…"
@@ -180,6 +181,7 @@
         "untested": "待測試…",
         "modeTop": "最快的 $keep 個",
         "modeWorking": "僅可用的",
+        "modeWorkingMax": "可用的 · 最多 $n 個",
         "modeChosen": "您的選擇",
         "onlyAnswer": "最快的 $keep 個 · 僅 $n 個有回應",
         "working": "可用",
@@ -190,6 +192,11 @@
         "failed": "無法開始測速",
         "hint": "點按：上傳速度 · 長按：下載速度",
         "hintBoth": "點按：兩個速度 · 長按：下載速度"
+      },
+      "speedCheck": {
+        "title": "自動速度檢查",
+        "passed": "通過，用時 ${seconds} 秒",
+        "failed": "未通過"
       },
       "speedTest": {
         "title": "測速",
@@ -214,7 +221,10 @@
         "cleared": "已清除",
         "which": "哪些代理",
         "shown": "顯示的 ($n)",
-        "chosen": "已選 ($n)"
+        "chosen": "已選 ($n)",
+        "untested": "未測試 ($n)",
+        "parallel": "同時測試數量",
+        "parallelNote": "同時測試多個代理更快，但它們會共用您的網路，因此每個顯示的速度都會偏低。逐個測試最準確。"
       },
       "single": {
         "share": "分享",
@@ -307,6 +317,7 @@
         "clipboardTip": "連結、設定或 QR Code 圖片 · $shortcut",
         "fileTip": "設定檔或 QR Code 圖片",
         "screenTip": "在螢幕上選取 QR Code",
+        "clipboardNoText": "請先複製連結或設定",
         "clipboardEmpty": "請先複製連結、設定或 QR Code 圖片",
         "fileEmpty": "此檔案中沒有設定檔或 QR Code"
       },
@@ -335,6 +346,7 @@
           "success": "設定檔已儲存"
         },
         "invalidUrl": "無效的 URL",
+        "skippedLinks": "無法讀取的設定：${count}\n${reason}",
         "add": {
           "failure": "新增設定檔失敗"
         },
@@ -393,22 +405,20 @@
         "adminPreferenceAskEachTime": "每次詢問",
         "adminPreferencePreferAdmin": "一律使用管理員權限",
         "adminPreferencePreferNoAdmin": "一律不使用管理員權限繼續",
-        "adminPreferenceReset": "每次詢問是否使用管理員權限"
+        "adminPreferenceReset": "每次詢問是否使用管理員權限",
+        "chainAppSetting": "應用程式設定（$value）",
+        "chainProfileDefault": "設定檔預設（$value）"
       },
       "filter": {
-        "title": "篩選",
-        "subtitle": "每次訂閱更新後套用",
         "keepNames": "僅保留相符的名稱",
         "dropNames": "移除相符的名稱",
         "namesHint": "每行一個：文字或正規表示式",
-        "protocols": "協定",
-        "countries": "國家（依名稱中的旗幟）",
         "onlyThese": "僅這些",
         "removeThese": "移除這些",
-        "dropInsecure": "移除不安全的代理",
-        "dropDuplicates": "移除重複項",
-        "dropDuplicatesHint": "同一代理的不同名稱",
-        "noneLeft": "如果篩選後沒有剩下任何代理，則全部使用。"
+        "noneLeft": "如果篩選後沒有剩下任何代理，則全部使用。",
+        "noneLeftNow": "篩選後沒有剩下任何代理，因此全部使用。",
+        "filteredOut": "已篩除",
+        "filteredOutCount": "已篩除：$count/$total。它們保留在設定檔中，但不會使用。"
       }
     },
     "logs": {
@@ -484,11 +494,16 @@
         "enableAnalytics": "開啟分析",
         "enableAnalyticsMsg": "從您的裝置傳送分析資料和崩潰報告，協助改進應用程式",
         "dynamicNotification": "在通知中顯示速度",
+        "externalControl": "允許其他應用程式控制",
+        "externalControlMsg": "捷徑、Tasker 和其他應用程式可以連線和中斷 VPN。關閉後，它們只會開啟 Hiddify。",
         "hapticFeedback": "觸覺回饋",
         "alwaysOnVpn": "永遠開啟 VPN",
         "actionAtClosing": "關閉視窗時",
         "autoStart": "開機自啟",
+        "autoStartMsg": "如果結束時處於連線狀態，會自動重新連線",
         "silentStart": "靜默啟動",
+        "trayModeLetter": "在系統匣圖示上顯示模式",
+        "trayModeLetterMsg": "連線後，以一個小字母表示模式：V 為 VPN，P 為代理，S 為系統代理，R 為路由器",
         "ignoreBatteryOptimizations": "關閉電池最佳化",
         "ignoreBatteryOptimizationsMsg": "移除限制以獲得最佳 VPN 效能",
         "memoryLimit": "記憶體限制",
@@ -680,16 +695,20 @@
         },
         "resolveDestination": "解析目的地",
         "ipv6Route": "IPv6",
+        "combineNetworks": "合併網際網路連線",
+        "combineNetworksHint": "同時使用 Wi-Fi、行動數據和乙太網路連線到代理。即使已連上 Wi-Fi，也會消耗行動數據。",
         "ipv6RouteHelpTitle": "為什麼 IPv6 是關閉的？",
         "ipv6RouteTurnOnTitle": "開啟 IPv6？",
         "ipv6RouteTurnOn": "開啟",
         "defaultOutbound": "其他流量",
-        "defaultOutboundHelp": "上面的規則都不符合時，流量走向哪裡。\n\n代理：經過你的伺服器。直連：不經過代理，只有規則送往代理的流量才使用代理。\n\n如果只想讓幾個應用程式使用代理，請新增一條規則，把「符合時出站」設為代理並填入這些應用程式的處理程序名稱，然後把這裡設為直連。網域名稱仍透過你的伺服器解析。",
+        "defaultOutboundHelp": "上面的規則都不符合時，流量走向哪裡。\n\n代理：經過你的伺服器。直連：不經過代理，只有規則送往代理的流量才使用代理。攔截：拒絕連線，只有規則送往代理或直連的流量才能連線。\n\n如果只想讓幾個應用程式使用代理，請新增一條規則，把「符合時出站」設為代理並填入這些應用程式的處理程序名稱，然後把這裡設為直連。網域名稱仍透過你的伺服器解析。",
         "defaultOutboundModes": {
           "proxy": "代理",
           "direct": "直連",
+          "block": "攔截",
           "proxyDescription": "不符合任何規則的流量經過代理",
-          "directDescription": "只有規則送往代理的流量才使用代理"
+          "directDescription": "只有規則送往代理的流量才使用代理",
+          "blockDescription": "不符合任何規則的流量會被攔截"
         },
         "ipv6RouteHelp": "大多數代理的出口沒有 IPv6。\n\n代理無法承載的連線在開啟後就會中斷，而瀏覽器不會改用 IPv4 重試，因此 Google 和 YouTube 會載入失敗。\n\n開啟後，每個代理會在連線測試時檢查一次。只有支援 IPv6 的代理才會使用 IPv6，其餘一律在不知不覺中走 IPv4。\n\nIPv6 一律在 VPN 內傳送，絕不繞過 VPN。",
         "ipv6Modes": {
@@ -704,6 +723,8 @@
       "dns": {
         "title": "DNS",
         "remoteDns": "遠端 DNS",
+        "remoteDnsOnly": "僅使用您的遠端 DNS",
+        "remoteDnsOnlySubtitle": "經由代理存取的網站不使用備用 DNS 伺服器。如果您的 DNS 停止回應，這些網站將無法開啟。",
         "remoteDnsDomainStrategy": "遠端 DNS 網域策略",
         "directDns": "出站伺服器解析器（直連）",
         "directDnsDomainStrategy": "出站網域策略",
@@ -739,6 +760,7 @@
           "system": "系統",
           "gvisor": "gVisor"
         },
+        "tunNotWithKillSwitch": "「系統」和「混合」無法與 Kill switch 一起使用",
         "mixedPort": "代理連接埠(SOCKS5/4、HTTP)",
         "tproxyPort": "透明代理連接埠",
         "directPort": "本機直連連接埠",
@@ -749,6 +771,8 @@
         "closedInVpn": "VPN 模式下關閉,除非共享",
         "proxySecret": "代理密鑰",
         "noSecret": "無密鑰:任何能連到該連接埠的應用程式或裝置都可使用",
+        "vpnNeedsSecret": "在 VPN 模式下共享需要設定代理密鑰",
+        "killSwitchBlocksLan": "斷網開關會封鎖區域網路。請在其設定中允許區域網路後再共享",
         "generateSecret": "產生新的",
         "removeSecret": "移除密鑰?",
         "removeSecretMsg": "沒有密鑰時,此裝置上的任何應用程式,以及共享時網路上的任何裝置,都能無需使用者名稱和密碼使用該代理。風險自負。",
@@ -817,7 +841,8 @@
             "msg": "增加一個額外的防護層以保護您的數據隱私，即使您的主設定檔不可信"
           },
           "mainProfile": {
-            "title": "主設定檔"
+            "title": "主設定檔",
+            "ownChain": "此設定檔有自己的設定"
           },
           "unblocker": {
             "title": "解鎖器",
@@ -1183,6 +1208,21 @@
       "notEncrypted": "日誌未加密",
       "title": "Hiddify 上次當機了",
       "msg": "傳送報告，幫我們修正問題。日誌會一併附上。",
+      "closedByDeviceTitle": "您的裝置關閉了 Hiddify",
+      "closedByDeviceMsg": "VPN 已停止，但這並非應用程式當機。若要保持開啟，請為 Hiddify 關閉省電限制；如果手機有自動啟動設定，請允許自動啟動。",
+      "closedByDeviceSteps": {
+        "msg": "VPN 也已停止。這並非應用程式當機。若要協助它保持開啟：",
+        "recents": "保留在最近使用的應用程式中",
+        "recentsMsg": "不要滑掉 Hiddify，或在那裡將它鎖定。",
+        "battery": "電池",
+        "batteryMsg": "讓 Hiddify 不受限制地執行。",
+        "batteryButton": "關閉最佳化",
+        "autostart": "自動啟動",
+        "autostartMsg": "如果手機有此設定，請允許。",
+        "appSettings": "開啟應用程式設定",
+        "sendReport": "傳送報告",
+        "dontShowAgain": "不再顯示"
+      },
       "sendHiddify": "傳送給 Hiddify",
       "sendHiddifyMsg": "應用程式會自行上傳報告",
       "sent": "報告已傳送。謝謝！",
@@ -1200,10 +1240,13 @@
         "prepareFailed": "無法準備報告。請返回後重試。",
         "uploading": "正在上傳…",
         "save": "儲存報告",
-        "saveDesktopMsg": "選擇儲存位置",
-        "saveMobileMsg": "在選單中選擇 Save to Files 或 Downloads",
+        "saveMsg": "選擇儲存位置",
         "openBot": "開啟支援機器人並點一下 Start",
         "openBotButton": "開啟機器人",
+        "sendToBot": "將報告傳送給機器人",
+        "sendToBotMsg": "在選單中選擇 Telegram，然後選擇機器人",
+        "sendTelegram": "傳送到 Telegram",
+        "download": "下載",
         "openMail": "開啟你的郵件應用程式",
         "openMailMsg": "一封寄給 $address 的新郵件，主旨已填好",
         "openMailButton": "開啟郵件",
@@ -1256,10 +1299,13 @@
       "pickByHand": "自己選擇代理",
       "region": "地區",
       "anyRegion": "任何地區",
+      "sameCountry": "出口與伺服器同一國家",
+      "sameCountryHint": "排除伺服器和出口不在同一國家的代理，以及部分位於 CDN 後面的代理",
       "keepAnswering": "保留有回應的",
       "keepingAnswering": "只執行有回應的",
       "answering": "有回應",
       "everyOne": "全部",
+      "keepingFirst": "最先可用的 $n 個執行,其餘暫停",
       "quick": "快速測試",
       "quickHint": "找到最快的之後就停止",
       "quickHelp": "這是做什麼的？",
@@ -1287,6 +1333,9 @@
       "wake": "全部執行以測試",
       "offline": "連線後可查看延遲並測試。",
       "offlineTitle": "未連線",
+      "otherProfileTitle": "非目前的設定檔",
+      "otherProfile": "正在使用其他設定檔。切換到此設定檔並連線後可查看延遲。",
+      "switchProfile": "切換",
       "shown": "顯示 $n 個",
       "noMatch": "沒有符合的代理",
       "chosenHint": "點按上方的代理來選擇",
@@ -1358,6 +1407,12 @@
     "errorDetails": "錯誤詳細資料",
     "reconnect": "重新連線",
     "reconnectMsg": "正在重新連線以套用變更…",
+    "forwarding": {
+      "title": "Windows 的 IP 轉送阻擋了 VPN",
+      "message": "「${adapter}」已開啟 IP 轉送。關閉後，該網路卡上的行動熱點和網際網路共用會停止。中斷連線時，Hiddify 會重新開啟它。",
+      "turnOff": "關閉",
+      "failed": "無法關閉 IP 轉送。請在 Windows 設定中關閉行動熱點，然後再試一次。"
+    },
     "health": {
       "title": "連線檢查",
       "allGood": "流量暢通",
@@ -1543,6 +1598,10 @@
       "missingPrivilegeMsg": "VPN 模式無法啟動。請以管理員身份重新啟動應用，或更改服務模式。",
       "tunAddressInUse": "另一個 VPN 正在執行",
       "tunAddressInUseMsg": "VPN 模式無法啟動。請關閉另一個 VPN，或更改服務模式。",
+      "portUnavailable": "連接埠 ${port} 無法使用",
+      "portUnavailableMsg": "系統或其他應用程式正在使用該連接埠。請在設定中選擇其他連接埠。",
+      "portUnavailableOffer": "系統或其他應用程式正在使用該連接埠。Hiddify 可以改用連接埠 ${newPort}。使用連接埠 ${port} 設定過的應用程式和裝置需要改為新的連接埠。",
+      "usePort": "使用連接埠 ${port}",
       "invalidConfigOptions": "設定選項無效",
       "invalidConfig": "設定無效",
       "missingConfig": "此設定檔的設定遺失。請更新設定檔，或重新新增。"

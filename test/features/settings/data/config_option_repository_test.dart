@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hiddify/features/profile/data/profile_parser.dart';
 import 'package:hiddify/features/route_rules/notifier/rules_notifier.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
+import 'package:hiddify/singbox/model/singbox_config_enum.dart';
 
 void main() {
   group('ConfigOptionRepository.keepOwnDnsBehindExtraSecurity', () {
@@ -49,6 +50,31 @@ void main() {
     });
   });
 
+  group('ConfigOptionRepository.keepOwnRemoteDnsOnly', () {
+    Map<String, dynamic> merge(bool only, Map<String, dynamic> override) {
+      final own = {'remote-dns-address': 'https://dns.own/abc123', 'remote-dns-only': only};
+      return ConfigOptionRepository.keepOwnRemoteDnsOnly(
+        own,
+        ProfileParser.applyProfileOverride({...own}, jsonEncode(override)),
+      );
+    }
+
+    test("while on, a profile's remote DNS is not applied (#3058)", () {
+      final merged = merge(true, {'remote-dns-address': 'https://dns.provider/dns-query'});
+      expect(merged['remote-dns-address'], 'https://dns.own/abc123');
+    });
+
+    test('while off, a profile sets the remote DNS as before', () {
+      final merged = merge(false, {'remote-dns-address': 'https://dns.provider/dns-query'});
+      expect(merged['remote-dns-address'], 'https://dns.provider/dns-query');
+    });
+
+    test('a profile does not turn it on or off', () {
+      expect(merge(true, {'remote-dns-only': false})['remote-dns-only'], isTrue);
+      expect(merge(false, {'remote-dns-only': true})['remote-dns-only'], isFalse);
+    });
+  });
+
   group('ConfigOptionRepository.withKillSwitch', () {
     Map<String, dynamic> options({bool router = false}) => {
       'enable-tun': false,
@@ -83,6 +109,42 @@ void main() {
       expect(out['region'], 'ir');
       final names = [for (final rule in (out['route-rule'] as Map)['rules'] as List) (rule as Map)['name']];
       expect(names, [BuiltinRule.bypassLan.key, BuiltinRule.bypassRegion.key, 'mine']);
+    });
+
+    test('traffic no rule matches does not go direct, but with custom routing', () {
+      final direct = {...options(), 'default-outbound': 'direct', 'unowned-tun': 'bypass'};
+      final out = ConfigOptionRepository.withKillSwitch(direct);
+      expect((out['default-outbound'], out['unowned-tun']), ('proxy', UnownedTun.off.key));
+      final custom = ConfigOptionRepository.withKillSwitch(direct, customRouting: true);
+      expect((custom['default-outbound'], custom['unowned-tun']), ('direct', 'bypass'));
+      final block = {...options(), 'default-outbound': 'block', 'unowned-tun': 'block'};
+      final blocked = ConfigOptionRepository.withKillSwitch(block);
+      expect((blocked['default-outbound'], blocked['unowned-tun']), ('block', 'block'));
+    });
+
+    List<Object?> ruleNames(Map<String, dynamic> out) => [
+      for (final rule in (out['route-rule'] as Map)['rules'] as List) (rule as Map)['name'],
+    ];
+    const push = ['builtin:applePushDomains', 'builtin:applePushAddresses'];
+
+    test('Apple push takes the proxy ahead of every rule, once', () {
+      final once = ConfigOptionRepository.withKillSwitch(options(), applePush: true);
+      final out = ConfigOptionRepository.withKillSwitch(once, applePush: true);
+      expect(ruleNames(out), [...push, BuiltinRule.bypassLan.key, 'mine']);
+      for (final rule in ((out['route-rule'] as Map)['rules'] as List).take(2)) {
+        expect((rule as Map)['outbound'], 'proxy');
+      }
+    });
+
+    test('Apple push with custom routing and with an empty rule list', () {
+      final custom = ConfigOptionRepository.withKillSwitch(options(), customRouting: true, applePush: true);
+      expect(ruleNames(custom), [...push, BuiltinRule.bypassLan.key, BuiltinRule.bypassRegion.key, 'mine']);
+      expect(custom['region'], 'ir');
+      final empty = ConfigOptionRepository.withKillSwitch({
+        ...options(),
+        'route-rule': <String, dynamic>{},
+      }, applePush: true);
+      expect(ruleNames(empty), push);
     });
 
     test('router mode stays a VPN for the network', () {

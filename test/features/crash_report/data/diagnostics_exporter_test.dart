@@ -10,6 +10,7 @@ import 'package:hiddify/core/directories/directories_provider.dart';
 import 'package:hiddify/core/model/directories.dart';
 import 'package:hiddify/core/preferences/preferences_provider.dart';
 import 'package:hiddify/core/logger/crash/app_crash_store_io.dart';
+import 'package:hiddify/features/crash_report/data/app_diagnostics.dart';
 import 'package:hiddify/features/crash_report/data/diagnostics_exporter.dart';
 import 'package:hiddify/hiddifycore/core_interface/core_interface.dart';
 import 'package:hiddify/hiddifycore/hiddify_core_service.dart';
@@ -43,6 +44,44 @@ void main() {
   tearDown(() {
     container.dispose();
     dir.deleteSync(recursive: true);
+  });
+
+  test("the settings in a report do not name the user's Wi-Fi networks or servers", () async {
+    final preferences = container.read(sharedPreferencesProvider).requireValue;
+    await preferences.setString('lan-sharing-trusted-wifi', 'Smith Family;ACME-Office');
+    await preferences.setString('github-proxy', 'https://me:pw@ghproxy.example');
+    await preferences.setBool('lan-sharing-trust-wired', true);
+    await preferences.setString('selected_proxies', '{"select":"Smith DE 1"}');
+    final info = await collectAppDiagnostics(container.read(Provider((ref) => ref)));
+    final settings = info['settings']! as Map<String, Object?>;
+    expect(settings['lan-sharing-trusted-wifi'], '<set>');
+    expect(settings['github-proxy'], '<set>');
+    expect(settings['selected_proxies'], '<set>');
+    expect(settings['lan-sharing-trust-wired'], isTrue);
+  });
+
+  test('the settings in a report hold no key, also under a name the app does not know (#3023)', () async {
+    const key = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWY=';
+    final preferences = container.read(sharedPreferencesProvider).requireValue;
+    await preferences.setString('warp-wireguard-config', '{"private-key":"$key","client-id":"Ab1c"}');
+    await preferences.setString('extra-security-warp-license-key', 'abcd');
+    await preferences.setString('some-old-setting', '{"privateKey":"short"}');
+    await preferences.setString('another-old-setting', key);
+    await preferences.setStringList('an-old-list', ['x', key]);
+    await preferences.setString('a-long-setting', 'QUJD' * 10000); // took 19 seconds
+    await preferences.setString('service-mode', 'vpn');
+    await preferences.setString('hotkeys', '{"key":"F5"}');
+    await preferences.setString('tls-fragment-size', '5-10');
+    final watch = Stopwatch()..start();
+    final info = await collectAppDiagnostics(container.read(Provider((ref) => ref)));
+    expect(watch.elapsed, lessThan(const Duration(seconds: 12)));
+    final settings = info['settings']! as Map<String, Object?>;
+    expect(jsonEncode(settings), isNot(anyOf(contains(key), contains('Ab1c'), contains('abcd'), contains('short'))));
+    expect(settings['warp-wireguard-config'], '<set>');
+    expect(settings['an-old-list'], '<2 entries>');
+    expect(settings['service-mode'], 'vpn');
+    expect(settings['hotkeys'], '{"key":"F5"}');
+    expect(settings['tls-fragment-size'], '5-10');
   });
 
   test('a core that cannot be set up gives a readable report with why, not an error', () async {

@@ -292,6 +292,7 @@
           "success": "Profil yadda saxlanıldı"
         },
         "invalidUrl": "Yanlış URL",
+        "skippedLinks": "Oxuna bilməyən konfiqurasiyalar: ${count}\n${reason}",
         "add": {
           "failure": "Profil əlavə etmək alınmadı"
         },
@@ -1125,10 +1126,13 @@
         "prepareFailed": "Hesabatı hazırlamaq alınmadı. Geri qayıdıb yenidən cəhd edin.",
         "uploading": "Yüklənir…",
         "save": "Hesabatı saxlayın",
-        "saveDesktopMsg": "Harada saxlanacağını seçin",
-        "saveMobileMsg": "Menyuda Save to Files və ya Downloads seçin",
+        "saveMsg": "Harada saxlanacağını seçin",
         "openBot": "Dəstək botunu açıb Start düyməsinə toxunun",
         "openBotButton": "Botu aç",
+        "sendToBot": "Hesabatı bota göndərin",
+        "sendToBotMsg": "Menyuda Telegram, sonra botu seçin",
+        "sendTelegram": "Telegram-a göndər",
+        "download": "Endir",
         "openMail": "E-poçt tətbiqinizi açın",
         "openMailMsg": "$address ünvanına mövzusu doldurulmuş yeni məktub",
         "openMailButton": "E-poçtu aç",
@@ -1283,6 +1287,12 @@
     "errorDetails": "Xətanın təfərrüatları",
     "reconnect": "Yenidən qoşul",
     "reconnectMsg": "Dəyişiklikləri tətbiq etmək üçün yenidən qoşulur…",
+    "forwarding": {
+      "title": "Windows-da IP yönləndirmə VPN-i bloklayır",
+      "message": "“${adapter}” üçün aktivdir. Söndürsəniz, onun üzərindəki mobil hotspot və internet paylaşımı dayanır. Bağlantını kəsəndə Hiddify onu yenidən yandırır.",
+      "turnOff": "Söndür",
+      "failed": "IP yönləndirməni söndürmək olmadı. Windows parametrlərində mobil hotspotu söndürün və yenidən cəhd edin."
+    },
     "health": {
       "title": "Bağlantı yoxlaması",
       "allGood": "Trafikiniz keçir",
@@ -1468,6 +1478,10 @@
       "missingPrivilegeMsg": "VPN rejimi başlaya bilmir. Tətbiqi administrator kimi yenidən işə salın və ya xidmət rejimini dəyişin.",
       "tunAddressInUse": "Başqa VPN aktivdir",
       "tunAddressInUseMsg": "VPN rejimi başlaya bilmir. Digər VPN-i söndürün və ya xidmət rejimini dəyişin.",
+      "portUnavailable": "${port} portu əlçatan deyil",
+      "portUnavailableMsg": "Onu sistem və ya başqa tətbiq istifadə edir. Ayarlarda başqa port seçin.",
+      "portUnavailableOffer": "Onu sistem və ya başqa tətbiq istifadə edir. Hiddify əvəzinə ${newPort} portundan istifadə edə bilər. ${port} portu ilə qurduğunuz tətbiq və cihazlara yeni port lazımdır.",
+      "usePort": "${port} portundan istifadə et",
       "invalidConfigOptions": "Yanlış konfiqurasiya parametrləri",
       "invalidConfig": "Yanlış konfiqurasiya",
       "missingConfig": "Bu profilin konfiqurasiyası tapılmadı. Profili yeniləyin və ya yenidən əlavə edin."

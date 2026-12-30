@@ -292,6 +292,7 @@
           "success": "Profiel opgeslagen"
         },
         "invalidUrl": "Ongeldige URL",
+        "skippedLinks": "Configuraties die niet konden worden gelezen: ${count}\n${reason}",
         "add": {
           "failure": "Profiel toevoegen mislukt"
         },
@@ -1125,10 +1126,13 @@
         "prepareFailed": "Het rapport kon niet worden voorbereid. Ga terug en probeer het opnieuw.",
         "uploading": "Uploaden…",
         "save": "Sla het rapport op",
-        "saveDesktopMsg": "Kies waar je het wilt bewaren",
-        "saveMobileMsg": "Kies in het menu Save to Files of Downloads",
+        "saveMsg": "Kies waar je het wilt bewaren",
         "openBot": "Open de support-bot en tik op Start",
         "openBotButton": "Bot openen",
+        "sendToBot": "Verstuur het rapport naar de bot",
+        "sendToBotMsg": "Kies in het menu Telegram en dan de bot",
+        "sendTelegram": "Naar Telegram sturen",
+        "download": "Downloaden",
         "openMail": "Open je mail-app",
         "openMailMsg": "Een nieuw bericht aan $address met het onderwerp al ingevuld",
         "openMailButton": "Mail openen",
@@ -1283,6 +1287,12 @@
     "errorDetails": "Foutdetails",
     "reconnect": "Opnieuw verbinden",
     "reconnectMsg": "Opnieuw verbinden om wijzigingen toe te passen…",
+    "forwarding": {
+      "title": "IP-doorsturen in Windows blokkeert de VPN",
+      "message": "Het staat aan voor “${adapter}”. Als je het uitschakelt, stoppen de mobiele hotspot en het delen van internet daarop. Hiddify zet het weer aan als je de verbinding verbreekt.",
+      "turnOff": "Uitschakelen",
+      "failed": "IP-doorsturen kon niet worden uitgeschakeld. Schakel de mobiele hotspot uit in de Windows-instellingen en probeer het opnieuw."
+    },
     "health": {
       "title": "Verbindingscontrole",
       "allGood": "Je verkeer komt door",
@@ -1468,6 +1478,10 @@
       "missingPrivilegeMsg": "De VPN-modus kan niet starten. Start de app opnieuw als beheerder of wijzig de servicemodus.",
       "tunAddressInUse": "Een andere VPN is actief",
       "tunAddressInUseMsg": "De VPN-modus kan niet starten. Schakel de andere VPN uit of wijzig de servicemodus.",
+      "portUnavailable": "Poort ${port} is niet beschikbaar",
+      "portUnavailableMsg": "Het systeem of een andere app gebruikt deze. Kies een andere poort in de instellingen.",
+      "portUnavailableOffer": "Het systeem of een andere app gebruikt deze. Hiddify kan in plaats daarvan poort ${newPort} gebruiken. Apps en apparaten die u met poort ${port} hebt ingesteld, hebben de nieuwe nodig.",
+      "usePort": "Poort ${port} gebruiken",
       "invalidConfigOptions": "Ongeldige configuratieopties",
       "invalidConfig": "Ongeldige configuratie",
       "missingConfig": "De configuratie van dit profiel ontbreekt. Werk het profiel bij of voeg het opnieuw toe."

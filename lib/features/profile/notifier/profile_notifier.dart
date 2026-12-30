@@ -13,6 +13,7 @@ import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/profile/add/model/free_profiles_model.dart';
 import 'package:hiddify/features/profile/add/profile_files.dart';
+import 'package:hiddify/features/profile/config_editor/model/device_fields.dart';
 import 'package:hiddify/features/profile/data/http_proxy_link.dart';
 import 'package:hiddify/features/profile/data/profile_credentials.dart';
 import 'package:hiddify/features/profile/data/profile_data_providers.dart';
@@ -23,10 +24,12 @@ import 'package:hiddify/features/profile/model/duplicate_profile_choice.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
 import 'package:hiddify/features/profile/model/profile_failure.dart';
 import 'package:hiddify/features/profile/model/profile_protection.dart';
+import 'package:hiddify/features/profile/model/skipped_links.dart';
 import 'package:hiddify/features/profile/notifier/active_profile_notifier.dart';
 import 'package:hiddify/features/profile/protection/password_dialog.dart';
 import 'package:hiddify/features/profile/widget/credentials_dialog.dart';
 import 'package:hiddify/features/profile/widget/duplicate_profile_dialog.dart';
+import 'package:hiddify/features/profile/widget/several_links_dialog.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hiddify/hiddifycore/hiddify_core_service_provider.dart';
@@ -38,11 +41,19 @@ part 'profile_notifier.g.dart';
 
 /// The failure dialog of an add or an update: a download that failed explains itself in its own
 /// dialog, with its problem as the title, and so does a profile that holds no config, with what was
-/// received in its details.
-void showProfileFailure(Ref ref, TranslationsEn t, Object error, {required String action}) {
+/// received in its details. [updated] is the profile whose update failed: when its server says that the
+/// subscription is gone, the dialog offers to delete it.
+void showProfileFailure(
+  Ref ref,
+  TranslationsEn t,
+  Object error, {
+  required String action,
+  RemoteProfileEntity? updated,
+}) {
   final dialogs = ref.read(dialogNotifierProvider.notifier);
   if (error is ProfileDownloadFailure) {
-    dialogs.showDownloadFailure(error, action: action);
+    final gone = updated != null && ProfileFailure.saysGone(updated.url, error);
+    dialogs.showDownloadFailure(error, action: action, gone: gone ? updated : null);
   } else if (error case ProfileInvalidConfigFailure(:final received?)) {
     dialogs.showInvalidProfile(error, received: received, action: action);
   } else {
@@ -68,6 +79,16 @@ Future<Credentials?> askSubscriptionCredentials(Ref ref, String link) {
       );
 }
 
+/// Asks the user for the password the content of a subscription is locked with, and tells that it is kept with the
+/// profile; null when cancelled, or when the user left while it was downloading.
+Future<String?> _askOpeningPassword(Ref ref, {required bool wrong}) async {
+  if (!ref.mounted) return null;
+  final p = ref.read(translationsProvider).requireValue.pages.profiles.protection;
+  return await ref
+      .read(dialogNotifierProvider.notifier)
+      .show<String>(PasswordDialog(message: p.subscriptionLocked, error: wrong ? p.wrongPassword : null));
+}
+
 /// A download attempt that failed while the next one runs, for the add profile sheet to show why
 /// it takes longer; null while no attempt failed.
 typedef ProfileDownloadRetry = ({ProfileDownloadFailure failure, int next, int of});
@@ -79,6 +100,28 @@ class AddProfileRetry extends _$AddProfileRetry {
 
   // ignore: use_setters_to_change_properties
   void set(ProfileDownloadRetry? retry) => state = retry;
+}
+
+/// Tells that a profile was saved: [done], or, when some links of it could not be read, that they are missing,
+/// with a button that lists them; and the [deviceFields] of a config, which the core left out of it.
+void _showSaved(Ref ref, String saved, SkippedLinks? skipped, [Set<String> deviceFields = const {}]) {
+  final notification = ref.read(inAppNotificationControllerProvider);
+  final t = ref.read(translationsProvider).requireValue;
+  final done = deviceFields.isEmpty
+      ? saved
+      : '$saved\n${t.pages.configEditor.deviceFields(fields: deviceFields.join(', '))}';
+  if (skipped == null) {
+    return deviceFields.isEmpty ? notification.showSuccessToast(done) : notification.showInfoToast(done);
+  }
+  // read now: the toast outlives the provider this runs in
+  final dialogs = ref.read(dialogNotifierProvider.notifier);
+  final missing = t.pages.profiles.msg.skippedLinks(count: skipped.count, reason: skipped.reason);
+  notification.showInfoToast(
+    "$done\n$missing",
+    action: skipped.links.isEmpty
+        ? null
+        : (label: t.errors.download.details, onPressed: () => unawaited(dialogs.showSkippedLinks(skipped))),
+  );
 }
 
 @riverpod
@@ -98,9 +141,15 @@ class AddProfileNotifier extends _$AddProfileNotifier with AppLogger {
       }
       final t = ref.read(translationsProvider).requireValue;
       final notification = ref.read(inAppNotificationControllerProvider);
+      final skipped = _skipped;
+      final deviceFields = _deviceFields;
+      if (!next.isLoading) {
+        _skipped = null;
+        _deviceFields = const {};
+      }
       switch (next) {
         case AsyncData(value: final _?):
-          notification.showSuccessToast(t.pages.profiles.msg.save.success);
+          _showSaved(ref, t.pages.profiles.msg.save.success, skipped, deviceFields);
         case AsyncError(:final error):
           if (error case ProfileInvalidUrlFailure()) {
             notification.showErrorToast(t.pages.profiles.msg.invalidUrl);
@@ -126,6 +175,24 @@ class AddProfileNotifier extends _$AddProfileNotifier with AppLogger {
   void _onRetry(ProfileDownloadFailure failure, int next, int of) =>
       ref.read(addProfileRetryProvider.notifier).set((failure: failure, next: next, of: of));
 
+  /// The links left out of what the add under way adds, one profile or several files.
+  SkippedLinks? _skipped;
+
+  /// The file being added, when it is one of several: the links left out of it are numbered in it.
+  String? _file;
+
+  /// The fields of the configs added that the core leaves out ([deviceFieldsOf]).
+  var _deviceFields = const <String>{};
+
+  void _onSkipped(SkippedLinks skipped) => _skipped = (
+    count: (_skipped?.count ?? 0) + skipped.count,
+    reason: _skipped?.reason ?? skipped.reason,
+    links: [
+      ...?_skipped?.links,
+      for (final link in skipped.links) (file: _file, number: link.number, name: link.name, reason: link.reason),
+    ],
+  );
+
   /// Asks, once for one add, what to do when the link is already a profile: the answer holds for the
   /// downloads after it too, such as the one with the credentials its server asks for.
   DuplicateProfileCallback _askDuplicate() {
@@ -135,10 +202,59 @@ class AddProfileNotifier extends _$AddProfileNotifier with AppLogger {
         .show<DuplicateProfileChoice>(DuplicateProfileDialog(name: existing.name));
   }
 
+  /// The most subscription links one text may add: each becomes a profile, and the text may be a stranger's.
+  static const maxLinks = 20;
+
+  /// The profiles the lists of links in the add under way added, beyond the one a text is counted as, and the
+  /// links of them that failed.
+  var _moreAdded = 0;
+  var _failedLinks = const <({String name, Object error})>[];
+
+  /// Adds the profile [rawInput] is, or, when it is a list of subscription links and nothing else, a profile for
+  /// each. Every text the user adds comes here or to [addFiles], whichever way it came.
   Future<void> addClipboard(String rawInput) async {
     if (state.isLoading) return;
+    final cancelled = _start();
+    final result = await AsyncValue.guard(() => _addText(rawInput, cancelled));
+    if (_replaced(cancelled)) return;
+    state = result;
+    _tellFailed(added: 1, failed: const []);
+  }
+
+  /// Starts an add. The answer tells, from then on, whether the user cancelled it: the sheet's Cancel invalidates
+  /// this provider, which ends the download under way, and the add must not go on with its next item.
+  bool Function() _start() {
+    var cancelled = false;
+    ref.onDispose(() => cancelled = true);
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() => _addText(rawInput));
+    _moreAdded = 0;
+    _failedLinks = const [];
+    return () => cancelled;
+  }
+
+  /// Whether an add that was [cancelled] ends when another one runs already, whose state is not its to set.
+  bool _replaced(bool Function() cancelled) => cancelled() && (!ref.mounted || state.isLoading);
+
+  /// Names what failed of an add that succeeded for the rest: the [failed] ones, and links of a list. It is called
+  /// after the state is set: the success toast the new state shows would replace this one.
+  void _tellFailed({required int added, required List<({String name, Object error})> failed}) {
+    final all = [...failed, ..._failedLinks];
+    if (all.isEmpty || !ref.mounted) return;
+    final t = ref.read(translationsProvider).requireValue;
+    ref
+        .read(inAppNotificationControllerProvider)
+        .showErrorToast(
+          t.pages.profiles.msg.add.filesPartial(
+            added: added + _moreAdded,
+            failed: all.length,
+            names: all.map((f) => f.name).join(', '),
+          ),
+        );
+  }
+
+  /// Fails with the first failure of [result] when nothing was added.
+  static void _throwIfNoneAdded(ProfilesAddResult result) {
+    if (result.added == 0) throw result.failed.firstOrNull?.error ?? const ProfileFailure.cancelByUser();
   }
 
   /// Adds the [files] the user picked, one after another, each as [addClipboard] would or, a zip, as
@@ -147,43 +263,92 @@ class AddProfileNotifier extends _$AddProfileNotifier with AppLogger {
   /// the first failure.
   Future<void> addFiles(List<ProfileFile> files) async {
     if (files.isEmpty || state.isLoading) return;
-    state = const AsyncLoading();
+    final cancelled = _start();
     var failed = const <({String name, Object error})>[];
     var added = 0;
-    state = await AsyncValue.guard(() async {
+    final outcome = await AsyncValue.guard(() async {
+      void begin(ProfileFile file) => _file = files.length > 1 ? file.name : null;
       final result = await addProfileFiles(
         files,
-        addText: (file) => _addText(decodeTextBytes(file.bytes)),
-        addArchive: (file) => _addArchive(file.bytes, name: zipProfileName(file)),
+        addText: (file) {
+          begin(file);
+          return _addText(decodeTextBytes(file.bytes), cancelled);
+        },
+        addArchive: (file) {
+          begin(file);
+          return _addArchive(file.bytes, name: zipProfileName(file));
+        },
+        cancelled: cancelled,
       );
-      if (result.added == 0) throw result.failed.firstOrNull?.error ?? const ProfileFailure.cancelByUser();
+      _throwIfNoneAdded(result);
       failed = result.failed;
       added = result.added;
       return unit;
     });
-    // after the state is set: the success toast the new state shows would replace this one
-    if (failed.isNotEmpty && ref.mounted) {
-      final t = ref.read(translationsProvider).requireValue;
-      ref
-          .read(inAppNotificationControllerProvider)
-          .showErrorToast(
-            t.pages.profiles.msg.add.filesPartial(
-              added: added,
-              failed: failed.length,
-              names: failed.map((f) => f.name).join(', '),
-            ),
-          );
-    }
+    if (_replaced(cancelled)) return;
+    state = outcome;
+    _file = null;
+    _tellFailed(added: added, failed: failed);
   }
 
-  /// Adds the profile [rawInput] is: a subscription link, or a config's content.
-  Future<Unit> _addText(String rawInput) async {
+  /// Adds what [rawInput] holds: a profile, or one for each link of a list of subscription links ([LinkParser.list]).
+  /// A list with an HTTP proxy in it is a list of servers: one profile.
+  Future<Unit> _addText(String rawInput, bool Function() cancelled) async {
+    // an encodify text is decoded first (a password asked for when it is locked), as the invisible characters
+    // that [LinkParser.list] drops may be what holds it
+    final input = await _unwrapEncoded(rawInput);
+    final links = LinkParser.list(input);
+    if (links.length == 1) return _addOne(links.single);
+    if (links.isEmpty || links.any(HttpProxyLink.mayBeProxy)) return _addOne(input);
+    if (links.length > maxLinks) throw ProfileFailure.tooManyLinks(count: links.length, max: maxLinks);
+    if (LinkParser.nameMayHoldLink(input)) {
+      final choice = await ref
+          .read(dialogNotifierProvider.notifier)
+          .show<SeveralLinksChoice>(SeveralLinksDialog(hosts: [for (final link in links) _hostOf(link)]));
+      switch (choice) {
+        case null:
+          throw const ProfileFailure.cancelByUser();
+        case SeveralLinksChoice.one:
+          return _addOne(input);
+        case SeveralLinksChoice.all:
+      }
+    }
+    return _addLinks(links, cancelled);
+  }
+
+  // the host alone: the rest of a link holds the user's token
+  static String _hostOf(String link) => Uri.tryParse(LinkParser.parse(link)!.url)?.host ?? '';
+
+  /// Adds a remote profile for each of [links]; the first that is added becomes the active one. A link that is a
+  /// profile already is updated, with no question for each.
+  Future<Unit> _addLinks(List<String> links, bool Function() cancelled) async {
+    final file = _file;
+    String nameOf((int, String) link) => '${link.$1 + 1}. ${_hostOf(link.$2)}';
+    var activate = true;
+    final result = await addEach(
+      links.indexed.toList(),
+      nameOf: nameOf,
+      add: (link) async {
+        ref.read(addProfileRetryProvider.notifier).set(null);
+        _file = [?file, nameOf(link)].join(', ');
+        await _addOne(link.$2, activate: activate, askDuplicate: false);
+        activate = false;
+      },
+      cancelled: cancelled,
+    );
+    _file = file;
+    _throwIfNoneAdded(result);
+    _moreAdded += result.added - 1;
+    _failedLinks = [..._failedLinks, ...result.failed];
+    return unit;
+  }
+
+  /// Adds the one profile [input] is: a subscription link, or a config's content.
+  Future<Unit> _addOne(String input, {bool activate = true, bool askDuplicate = true}) async {
     // final activeProfile = await ref.read(activeProfileProvider.future);
     // final markAsActive = activeProfile == null || ref.read(Preferences.markNewProfileActive);
     final TaskEither<ProfileFailure, Unit> task;
-    // an encodify text is decoded first (a password asked for when it is locked); a link
-    // encrypted with the app key is a subscription the core alone opens
-    final input = await _unwrapEncoded(rawInput);
+    // a link encrypted with the app key is a subscription the core alone opens
     if (isEncryptedLink(input) && await _isEncryptedLink(input)) {
       loggy.debug("adding remote profile, encrypted link");
       task = _profilesRepo.upsertRemote(
@@ -192,11 +357,14 @@ class AddProfileNotifier extends _$AddProfileNotifier with AppLogger {
         activate: true,
         onDuplicate: _askDuplicate(),
         onRetry: _onRetry,
+        onSkipped: _onSkipped,
+        completeContent: _withSubscriptionCredentials,
+        askPassword: _askPassword,
       );
     } else if (LinkParser.parse(input) case (final rs)?) {
       loggy.debug("adding remote profile");
       final userOverride = rs.name.isNotEmpty ? UserOverride(name: rs.name) : null;
-      final onDuplicate = _askDuplicate();
+      final onDuplicate = askDuplicate ? _askDuplicate() : null;
       final download = _withBasicAuth(
         rs.url,
         (link, replaces) => _profilesRepo.upsertRemote(
@@ -204,9 +372,12 @@ class AddProfileNotifier extends _$AddProfileNotifier with AppLogger {
           replaces: replaces,
           userOverride: userOverride,
           cancelToken: _cancelToken = CancelToken(),
-          activate: true,
+          activate: activate,
           onDuplicate: onDuplicate,
           onRetry: _onRetry,
+          onSkipped: _onSkipped,
+          completeContent: _withSubscriptionCredentials,
+          askPassword: _askPassword,
         ),
       );
       // an http(s) link the user gave, not the subscription of a deep link, may be an HTTP(S) proxy.
@@ -221,7 +392,9 @@ class AddProfileNotifier extends _$AddProfileNotifier with AppLogger {
     } else {
       loggy.debug("adding profile, content");
       final content = await _withOvpnCredentials(safeDecodeBase64(input));
-      task = _profilesRepo.addLocal(content).map((_) => unit);
+      // told with the success: the core leaves these out and says it only in its log
+      _deviceFields = {..._deviceFields, ...deviceFieldsOf(content)};
+      task = _profilesRepo.addLocal(content, onSkipped: _onSkipped).map((_) => unit);
     }
     return await task
         .match(
@@ -264,12 +437,35 @@ class AddProfileNotifier extends _$AddProfileNotifier with AppLogger {
     }
   });
 
+  Future<String?> _askPassword({required bool wrong}) => _askOpeningPassword(ref, wrong: wrong);
+
+  /// [_withOvpnCredentials] for the [content] of a subscription being added. One with several servers without
+  /// credentials is added as it is: they may not share an account, and one answer would go to all of them.
+  /// `OvpnPrompt` then asks for each server that refuses the connection.
+  Future<String> _withSubscriptionCredentials(String content) async {
+    // the user left while it was downloading: nobody is there to answer
+    if (!ref.mounted || ProfileCredentials.vpnJsonCountWithoutCredentials(content) > 1) return content;
+    return _withOvpnCredentials(content);
+  }
+
   /// [content] with the user name and password the user gives, when it is an OpenVPN profile that
-  /// asks for them (auth-user-pass) and does not carry them; as it is otherwise. Cancelling adds it
-  /// without them: the core then asks again when it connects.
+  /// asks for them (auth-user-pass), or a sing-box config with an OpenVPN, SSTP or OpenConnect endpoint, and
+  /// does not carry them; as it is otherwise. Cancelling adds it without them: the app then asks again
+  /// when the server refuses the connection.
   Future<String> _withOvpnCredentials(String content) async {
+    final t = ref.read(translationsProvider).requireValue;
+    final c = t.pages.profiles.credentials;
+    if (ProfileCredentials.vpnJsonNeedsCredentials(content)) {
+      final (:server, :type) = ProfileCredentials.vpnJsonServer(content);
+      final credentials = await ref
+          .read(dialogNotifierProvider.notifier)
+          .show<Credentials>(
+            CredentialsDialog(title: vpnSignInTitle(t, vpnServerOf(type)), message: c.openvpnMsg(name: server)),
+          );
+      if (credentials == null) return content;
+      return ProfileCredentials.vpnJsonWithCredentials(content, credentials);
+    }
     if (!ProfileCredentials.ovpnNeedsCredentials(content)) return content;
-    final c = ref.read(translationsProvider).requireValue.pages.profiles.credentials;
     final credentials = await ref
         .read(dialogNotifierProvider.notifier)
         .show<Credentials>(
@@ -324,7 +520,7 @@ class AddProfileNotifier extends _$AddProfileNotifier with AppLogger {
     final text = readZipText(zipBytes);
     if (text.isEmpty) throw const ProfileFailure.invalidConfig();
     return await _profilesRepo
-        .addLocal(text, userOverride: UserOverride(name: name))
+        .addLocal(text, userOverride: UserOverride(name: name), onSkipped: _onSkipped)
         .match(
           (err) {
             loggy.warning("failed to add profile from zip", err);
@@ -344,7 +540,7 @@ class AddProfileNotifier extends _$AddProfileNotifier with AppLogger {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       return await _profilesRepo
-          .addLocal(content, userOverride: UserOverride(name: name))
+          .addLocal(content, userOverride: UserOverride(name: name), onSkipped: _onSkipped)
           .match(
             (err) {
               loggy.warning("failed to add the profile built in the editor", err);
@@ -373,6 +569,9 @@ class AddProfileNotifier extends _$AddProfileNotifier with AppLogger {
           activate: true,
           onDuplicate: onDuplicate,
           onRetry: _onRetry,
+          onSkipped: _onSkipped,
+          completeContent: _withSubscriptionCredentials,
+          askPassword: _askPassword,
         ),
       );
       return await task
@@ -406,13 +605,24 @@ class UpdateProfileNotifier extends _$UpdateProfileNotifier with AppLogger {
 
   ProfileRepository get _profilesRepo => ref.read(profileRepositoryProvider).requireValue;
 
+  /// The links left out of the profile by the update under way.
+  SkippedLinks? _skipped;
+
   /// Updates [profile]; while its server asks for a user name and password, asks the user for them
   /// and keeps them in its link once the update with them succeeds: the link stays as it is when
-  /// they are refused. A bulk update runs unattended and does not ask.
+  /// they are refused. A content locked with a password that the profile does not keep asks for it too. A bulk
+  /// update runs unattended and does not ask.
   TaskEither<ProfileFailure, Unit> _update(RemoteProfileEntity profile, {required bool isBulk}) => TaskEither(() async {
     var url = profile.url;
     while (true) {
-      final result = await _profilesRepo.upsertRemote(url, profileId: profile.id).run();
+      final result = await _profilesRepo
+          .upsertRemote(
+            url,
+            profileId: profile.id,
+            onSkipped: (s) => _skipped = s,
+            askPassword: isBulk ? null : ({required wrong}) => _askOpeningPassword(ref, wrong: wrong),
+          )
+          .run();
       final failure = result.getLeft().toNullable();
       // a link encrypted with the app key is the core's alone to open: credentials can not be put in it
       if (isBulk || isEncryptedLink(url)) return result;
@@ -442,6 +652,7 @@ class UpdateProfileNotifier extends _$UpdateProfileNotifier with AppLogger {
 
   Future<void> _updateAndReport(RemoteProfileEntity profile, {required bool isBulk}) async {
     _resetTimer?.cancel();
+    _skipped = null;
     state = const AsyncLoading();
     if (!isBulk) await ref.read(hapticServiceProvider.notifier).lightImpact();
     state = await AsyncValue.guard(() async {
@@ -454,11 +665,13 @@ class UpdateProfileNotifier extends _$UpdateProfileNotifier with AppLogger {
             (_) async {
               loggy.info('successfully updated profile');
 
-              await ref.read(activeProfileProvider.future).then((active) async {
-                if (active != null && active.id == profile.id) {
-                  await ref.read(connectionNotifierProvider.notifier).reconnect(profile);
-                }
-              });
+              final active = await ref.read(activeProfileProvider.future);
+              if (active != null && active.id == profile.id) {
+                // the profile as stored now, so what its new headers override is sent to the core,
+                // which leaves a connection whose config did not change alone
+                final updated = (await _profilesRepo.getById(profile.id).run()).toNullable();
+                await ref.read(connectionNotifierProvider.notifier).reconnect(updated ?? active);
+              }
               return unit;
             },
           )
@@ -471,9 +684,9 @@ class UpdateProfileNotifier extends _$UpdateProfileNotifier with AppLogger {
     if (!isBulk) {
       final t = ref.read(translationsProvider).requireValue;
       if (state case AsyncError(:final error)) {
-        showProfileFailure(ref, t, error, action: t.pages.profiles.msg.update.failure);
+        showProfileFailure(ref, t, error, action: t.pages.profiles.msg.update.failure, updated: profile);
       } else {
-        ref.read(inAppNotificationControllerProvider).showSuccessToast(t.pages.profiles.msg.update.success);
+        _showSaved(ref, t.pages.profiles.msg.update.success, _skipped);
       }
     }
 

@@ -1,6 +1,726 @@
 # Changelog
 
 
+## 6.2.2.b7 (2026-12-30)
+
+#### New
+
+* OpenConnect links take the camouflage secret and the MTU.
+* Limit how many working proxies run.
+* Tell the connection's state by the icon's color.
+* Give the unblocker and extra security their own proxy filter.
+* Mark the servers whose speed was checked automatically.
+* Remember working proxies across profiles, and test the speed of the untested ones.
+* Mark the servers an automatic mode uses now.
+* Offer to delete a subscription that no longer exists.
+* Choose the profile a profile's own chain goes through.
+* Sign in to a VPN server on its web page.
+* Suggest the time zone of the exit.
+* Read links with the Decoy222 dial mode, name the configs left out.
+* Encrypt a shared config for one device's public key.
+* Ask for the one-time code of an OpenConnect server.
+* Offer "Start at login" in router mode, and fix it for the AppImage.
+* Choose extra security or the unblocker for each profile.
+* Say when the kill switch stops local network sharing on Linux.
+* Check Amazon Web Services.
+* Test a route by site, IP, app, port and network, also before connecting.
+* Filter for proxies with their exit in the server's country.
+* Check Perplexity.
+* Make OpenConnect (AnyConnect) usable from the app.
+* Block the traffic no rule matches, and open the route test from Routing.
+* Offer a report when iOS closed the VPN for its memory.
+* Set up an Aether proxy by hand, like the other protocols.
+* Import zedsecure:// IKEv2 links and ssh://user,password,@host.
+* Turn off the QUIC connection ID of WARP over MASQUE.
+* Add an option to use only the user's remote DNS.
+* Check Telegram.
+* Choose a routing rule's proxies from a searchable list.
+* Set keep top and every filter in one dialog.
+* Custom path and a server without TLS, for use behind an HTTPS proxy.
+* Let combine internet connections be added to the quick settings.
+* A running app notices a new release, betas within hours.
+* Betas of a version, v6.3.0.b1, that TestFlight takes as builds of it.
+
+#### Fix
+
+* Keep the link's token out of the profile name.
+* Do not log a closed connection to the core as an error.
+* Ask for the password of a locked subscription.
+* Keep the end of long pages above the system navigation bar.
+* Connect with Hiddify Manager's XHTTP links when its mux is on.
+* End the speed check when the device sleeps.
+* Show the card's text in regular weight and a smaller size.
+* Stop IP lookups when the device sleeps.
+* Handle state changes during ticker registration.
+* Do not stop videos with the speed check, nor stay on a slow server.
+* Carry Telegram and sites through Soar on filtered networks.
+* Smooth the small text on Windows, and show sizes in GB.
+* Test no servers for a network change while the device sleeps.
+* Import XHTTP links that name the REALITY key "password".
+* Start the core from the last request in an On-Demand start.
+* Give Flutter an OpenGL ES context again on Wayland.
+* Keep tickers stopped until both device and network wake.
+* Keep On-Demand when cleanup finds a disconnected tunnel.
+* Mark the servers in use with a blinking dot, not a border.
+* Keep a start and a stop quick with thousands of proxies.
+* See the end of a VPN's web sign-in when Chrome does not tell it.
+* Save a stop at once also while the app itself disconnects.
+* No crash on quit on Linux, and a hidden start stays hidden.
+* Make the Russian speed check and port texts clearer.
+* What the release review of v6.2.1..main found.
+* Finish and save a stop before the phone can end the app.
+* Tell the state of the core that runs the tunnel.
+* The window goes at once when the app is closed.
+* Share the right proxy of a chain's profile after its update.
+* Add a profile for each of several links, whichever way they come.
+* Keep dialogs and pages open when the phone is rotated.
+* Read pasted subscription links however they are spaced.
+* Read a locked shared profile again after its disguise.
+* Drag only the card when reordering profiles.
+* Share and edit the right proxy after a profile update.
+* Stop the battery drain of a nearly full VPN and idle WARP.
+* Test servers every interval, not every other one.
+* The Unblocker no longer shows as failed after one lost ping.
+* Put the logo and the app's name on one line.
+* Connect again after an internet outage, and do not freeze during it.
+* Open a VPN's sign-in page in Chrome and Chromium on Linux.
+* Uploads no longer fill the memory of an iOS VPN.
+* Show the picked buttons on the 4x2 home widget.
+* Open sites through Soar and other DNS tunnels.
+* Accept subscription-userinfo without total or expire.
+* Install the Debian package from the app on Linux.
+* Offer another port when the local proxy's cannot be opened.
+* Do not mix up upload and download in Persian.
+* Always ask about an import link on the desktop.
+* Leave a server that loses a part of its connections.
+* Do not start another program's AppImage at login.
+* Connect again only after the new mode is saved.
+* Ask for the code of a VPN that the proxy goes through, and take empty fields.
+* Keep filtered proxies out of auto, resume an update after permission.
+* Keep a request's trace out of the connections dialled for it.
+* A number in the JSON editor stays one.
+* A disconnect lets the traffic out also after a stop of the app's own.
+* A disconnect ends a connect that waits for its turn.
+* Always-on stops when asked and connects on any network, and no freezes on status.
+* The kill switch stays closed while the app reconnects, and the VPN returns after a reboot.
+* Secrets and sites stay out of logs and Sentry, and links of other clients import again.
+* Nothing the user chose is lost by an update, a link added again or the editor.
+* One change at a time, the newest wins, and options travel with their config.
+* One silent IP service no longer ends the IP lookup.
+* Ask for VPN credentials when a config is added from a link.
+* Keep a trusted certificate that was renewed, or whose server list changed.
+* A disconnect during a reconnect ends it, with no error.
+* A start that ends late does not touch the connection made after it.
+* Switching to a profile that is gone says so, and does not wait forever.
+* A trusted certificate stays with its server.
+* Only a subscription its server says is gone is given up, not one that is down.
+* Disconnecting or quitting after a failure does not leave the computer offline.
+* Judge a server by its test, not by failed connections.
+* Make the Russian Perplexity check text clearer.
+* Restore more settings on import, open the logs without a freeze.
+* Keep the widget's state, ping and server current with the app closed.
+* Say when "Choose proxies" is of a profile that is not active.
+* A deleted subscription that is the only one is no longer asked for forever.
+* An OpenConnect server the user trusts stays trusted after an update.
+* The app's own stops keep the firewall on macOS too, and after a failed core.
+* Write the ping in the language's own order, and fit the kill switch card's text.
+* Search again when the Unblocker's tunnel is lost.
+* Share the VPN on the local network in VPN mode.
+* Unknown when Google places the address where the app is not offered.
+* One bad link no longer fails a subscription, and all are listed.
+* Keep the kill switch when the app gives up on a VPN start.
+* Leave out only the Clash and Xray servers that can not be read.
+* Connect when the download server is a name and the main one an IP.
+* Say that another VPN is active when it holds the TUN address.
+* Stop flags sitting above the text on Windows.
+* Translate Android's own texts to Russian and Persian.
+* Apply the chosen fragment packets, and fragment TLS on plain TCP.
+* A slow or restarting Tor does not end the service.
+* Keep a ticked protocol that has no transport of its own.
+* Test what failed while WARP was away once it connects again.
+* Give the list of the "Choose proxies" dialog room on a phone.
+* Read uTLS fingerprint names in any case.
+* A reload while the service starts does not end it.
+* What the release review's fixes on main still lacked.
+* AnyTLS without an ALPN offers h2, http/1.1 and h3.
+* Problems found by the OS lab test of v5.9.15..main.
+* Problems found in the release review of v5.9.15 to 6.2.2.b1.
+* Start the portable app without the Visual C++ runtime installed.
+* Add the missing Russian translations.
+* Reset the VPN profile also when the core does not answer.
+* Ask once for the VPN permission, and say in the user's language that it is missing.
+* Ask the system resolver when no other direct DNS server answers.
+* End the process without library destructors on quit.
+* Keep the selected proxy when the service mode changes.
+* Keep a VPN whose service is slow to say where the system proxy goes.
+* Test the servers behind a chain hop a few at a time.
+* Let auto_redirect traffic through the Linux firewall.
+* Tell why the VPN did not start, and finish a profile reset before connecting.
+* Show a run the device closed only with the kill switch on.
+* Complete the Simplified Chinese localization.
+* Add the missing Russian WARP text and capitalize "Ваш".
+* Each beta has its own build number, so its end by an update is no crash.
+* The editor reads name patterns as the core does.
+* Only answer the update checks started there.
+* Close the core when a start by the system fails.
+* Rules for apps match on Android 7 to 9.
+* Use the real network when another VPN is connected, and wait for a new one to be ready.
+* Paused apps no longer stop the other downloads, and many transfers no longer end the VPN.
+* Keep a right password and show a working tunnel as available.
+* Leave a WARP connection as soon as it has ended.
+* Measure one server at a time, or as many as the user chooses.
+* Leave a WARP connection that stops carrying data.
+* Connect with a subscription too large for the VPN profile.
+* Go to the next server when one fails, and leave one that keeps failing.
+* Connect through a Psiphon handshake and keep a link's port.
+* Show NotebookLM by its new name in the service check.
+* Test a WARP endpoint as soon as it connects.
+* Keep the address and port of a WARP link.
+* No crash when a connection is lost during an upload.
+* Say how to keep the VPN on when the device closed the app.
+* Show a tap on the widget's Hi button at once.
+* Start the VPN with the kill switch and the System or Mixed stack.
+* Share the first scan and probe few endpoints at once.
+* Keep the widget's tap until a slow tunnel answers.
+* Make the home widget's taps, server and profile list reliable.
+* REALITY fingerprint order and fewer parallel proxy connections.
+* Show which proxies the filter leaves out.
+* Connect with the first handshake, not after 10 seconds.
+* Look at the path before asking for the password.
+* An app update is no crash, and Telegram starts the bot first.
+* Connect in the work profile while the personal one is connected.
+* Stop flags sitting below the text on iOS and macOS.
+* Ask as other clients when a subscription has few or no servers.
+* Read all of a Hysteria2 server in Xray JSON configs and links.
+* Give the proxy search the whole profile page.
+* Make the JSON editor's header and search readable.
+* Translate the config editor into Persian.
+* Never offer the old version's end as a crash after an update.
+* Keep the system DNS on the TUN's own address on macOS.
+
+#### Other
+
+* Update VayDNS to v0.4.0.
+* Bump FilterNet to v3.0.1.
+* Bump hiddify-core.
+* Start the second choice once the first waits for the connection.
+* Bump hiddify-core.
+* Bump hiddify-core.
+* Wait for the installer instead of a number of pumps.
+* Update hiddify-core.
+* Bump hiddify-core.
+* Use an example address.
+* Bump hiddify-core.
+* Merge GitHub's main into hiddify-core.
+* Update hiddify-core.
+* Bump hiddify-core.
+* Remove the device key, one key encrypts configs.
+* Bump FilterNet to v2.6.0.
+* Update hiddify-core.
+* Update hiddify-core.
+* Update hiddify-core.
+* Bump hiddify-core.
+* Bump hiddify-core.
+* Bump hiddify-core.
+* Update hiddify-core.
+* Bump hiddify-core.
+* A short outage of Sentry does not fail a release build.
+* Bump hiddify-core.
+* Update hiddify-core.
+* Bump hiddify-core.
+* Bump hiddify-core for the submodules it pins.
+* Hiddify-core with the macOS build fixed.
+* Hiddify-core with fixes for crash reports, KCP servers and WARP.
+* Hiddify-core with less memory for KCP.
+* Hiddify-core with WARP over WireGuard on filtered lines, less memory for gRPC, and fixes with Xray.
+* Hiddify-core with fixes for iOS uploads and memory, Smux, WARP and DNS tunnels.
+* Hiddify-core with sing-box 1.15.0-beta.6, WARP on filtered lines and BBR.
+* Bump FilterNet to v2.5.1.
+* Update hiddify-core.
+* Hiddify-core with less memory on iOS, faster uploads and AmneziaWG servers.
+* When a hot reload is a restart on iOS.
+* Update hiddify-core.
+* Hiddify-core with dynbuf v0.1.1 and the smux fix.
+* A beta's MSIX has its own version, so it updates the one before.
+* Hiddify-core with the fixes of the review since v6.2.1.
+* Hiddify-core with the fork sync.
+* The config editor's schema of the new core.
+* Bump actions/checkout to v7 and action-gh-release to v3.1.0.
+* Update hiddify-core.
+* Bump hiddify-core for iOS speed, XDRIVE, Mux.Cool and MASQUE.
+* Update hiddify-core.
+* Update hiddify-core.
+* Update hiddify-core.
+* Update hiddify-core.
+* Update hiddify-core.
+* Update hiddify-core.
+
+## 6.2.1 (2026-12-22)
+
+#### New
+
+* Tell when IP forwarding in Windows blocks the VPN, and turn it off.
+* Combine the device's internet connections.
+* Run the connection in the app process in the simulator.
+* Correct a wrong device clock without holding up the start.
+* Optionally send Apple push notifications through the VPN.
+* Check Discord.
+* Bring the home widget up to the Android widget.
+* Run the home widget's taps without the app, in four sizes.
+* Explain include/remove mode in the profile filter.
+* Choose where the traffic no rule matches goes.
+* Make the name optional when adding a subscription by hand.
+* Show a loading page until the app is on screen.
+* The browser app runs on the core that serves it.
+* Add share button and open the report in a browser on iOS and macOS.
+* Add a WARP -> Psiphon chain to the free WARP profile.
+* One filter for the proxies page, applied by keep top.
+* Share one proxy from the config editor.
+* FilterNet 2.4.0 and any region code.
+* Include or exclude a subscription's proxies by name, protocol and country.
+* Add the profile filter strings.
+* Add Psiphon (Multi-CDN) free profile.
+* Mark and filter insecure, invalid and duplicate proxies.
+* Sync Russian locale with English (from #2948 by @Hollicsh).
+* Link the commits to GitHub and show the app commit's date.
+* Show the app's commit and the core's version and commit.
+* Show tap-to-switch tip with 2+ profiles.
+* Add the "Highest speed" goal that ranks servers by real transfer speed.
+* Option to keep the same Psiphon exit IP after a reconnect.
+* Filter the proxies list by ping and protocol.
+* Upgrade hiddify-sing-box to sing-box 4047513ce96b and add the SSTP client.
+* Add fake-ttl SNI spoof that needs no root.
+* Show the service mode on the connected tray icon.
+* Block or bypass TUN connections with no owning app.
+* Use another subscription as the Extra Security / Unblocker hop.
+* Add an Advanced menu with the FilterNet report.
+* Show the exit flag with the server's in a bubble by default.
+* Update macOS deployment target to 13.0 and improve emoji font handling.
+* Ask what to do when an added profile already exists.
+* Send a link to a computer on the local network, not only to a TV.
+* Ping a green proxy at once when its connections fail.
+* Richer tray menu, global hotkeys, command line control and LAN sharing guard.
+* Mark serverless-only profiles with a small label.
+* Add several files at once, and open .ovpn/.conf/.zip with Hiddify.
+* Build with Tailscale again and route the tailnet to its endpoint.
+* Offer the IKEv2 client in the config editor.
+* Live connections page and a route test.
+* Add an http(s) link that can not be downloaded as an HTTP proxy.
+* Move the app's gRPC ports off a port another program holds.
+* Check what the network lets through without the VPN.
+* Add Aether's modes to the free profiles.
+* Show an hourglass on speed tests that wait for their turn.
+* Keep Hiddify in the Dock or taskbar while hidden.
+* Translate the texts for reading QR codes from the clipboard and image files.
+* Read profile QR codes from the clipboard and image files.
+* Read the image on the clipboard through GTK.
+* English texts for reading QR codes from the clipboard and image files.
+* Translate the texts for reading QR codes from the screen.
+* Read profile QR codes from the screen on desktop.
+* English texts for reading QR codes from the screen.
+* A sing-box category, its lines at their own level.
+* Option to stop keep top's test at the first working proxies.
+* Add a connect toggle to Control Center.
+* Show when each profile last updated; let the daily update check be turned off.
+* Leak test without a setup step, profile picker on the widget's profile.
+* Warn when forwarding on the egress adapter breaks the VPN.
+* Add AppImage update information and .zsync.
+* Add proxies to a profile from a QR code or the clipboard.
+* Describe each auto select goal in the card's goal menu.
+* Protocol mode, Conduit, OSL URL and beast mode in chain settings.
+* Reorder profiles by hand.
+* More services, TikTok without a region, reports name their service.
+* Implement UnderAppStore for sing-box v1.15.0-beta.1.
+* Add connect and disconnect app shortcuts.
+* Select by real speed test, an upload/download check.
+* A proxy rule can pick its proxies by name (proxy_filter).
+* Add experimental SNI spoof to TLS tricks.
+* Widget settings with a fixed size, buttons and a profile picker.
+* Route Flatpak apps and AppImages on Linux.
+* Download GitHub rule sets through a user GitHub proxy.
+* Show the server's country beside the exit's in the proxy flag.
+* Add Thai (th).
+* Read the ECH parameters from a warp URI.
+* Keep chosen addresses out of the TUN (route-exclude-address).
+* Remember when each proxy was last picked, and sort by it.
+* Opt-in custom routing that keeps the region bypass.
+* Warn when the region rule or own direct rules bypass the proxy.
+* Ask for subscription and OpenVPN credentials, trust OpenVPN servers once.
+* Bypass Tailscale in desktop VPN mode, DoH for China's direct DNS.
+* The widget shows that a tap was taken.
+* The widget shows that a tap was taken.
+* The widget connects and disconnects without opening the app.
+* Copy the device ID from the Device info page.
+* A Device info page for the user agent, device ID and config encryption key.
+* Know the ShadowQUIC protocol in the proxy lists and the config editor.
+* Encrypted and disguised configs: import, protected profiles, share dialog.
+* The checks of ipleak.net.
+* The privacy browsers in a random order, and say so.
+* Run only the proxies of chosen protocols and transports.
+* Services run with the leak test; privacy browsers and the danger of extensions.
+* Warn when a proxy's server needs an update.
+* A rejected REALITY proxy says to get the link again.
+* Connect again once when the VPN service went away mid-connection.
+* A Services card checks which services work through the connection.
+* Check which services work through a proxy, from its info dialog.
+* Resolve destination is on by default.
+* Offer the core's report of a start or stop that hung.
+* Know the Juicity protocol in the proxy lists and the config editor.
+* An Auto redirect (nftables) switch for the Linux TUN.
+* Offer any country when the chosen one has no reachable server.
+* Update all subscriptions in a dialog that can go to the background.
+* Let a subscription turn on block-quic, with a Block QUIC choice in the routing settings.
+* Auto select by goal, on one page with the test interval.
+* Show what was received when a profile can not be read.
+* Adopt the UIScene life cycle.
+* Send a device id (HWID) to subscription panels, and let the user agent and HWID be set.
+* Keep a native crash's signal and backtrace.
+* Trusted root certificates setting, Chrome's list by default.
+* The kill switch through Apple's includeAllNetworks.
+* The kill switch blocks traffic while connecting and after a crash.
+* Its own settings page, a warning, the firewall check and removal.
+* The kill switch opens the app instead of stopping.
+* A kill switch that keeps the VPN and stops only on hold.
+* Show whether the DNS server of the settings answers.
+* Check for DNS and WebRTC leaks, with fixes for each.
+* Home screen widgets for Android and iOS.
+* Build a profile from proxies in the new profile sheet.
+* Edit a profile's proxies in forms built from the core's schema.
+* Name a VPN service that ended without stopping.
+* Portable zip with an app folder and a launcher.
+
+#### Fix
+
+* A long value no longer freezes the app while a report is made.
+* An open connection no longer holds 512 KB of memory.
+* Problems found in the release review of v5.9.15 to main.
+* Problems found in the release review of v5.9.15 to main.
+* Close the config editor's undo messages by themselves.
+* Make the home widget's taps and states reliable.
+* Make the Russian IP forwarding card clearer.
+* Read the subscription links that were left out, and tell about the rest.
+* Keep app.log under 1 MiB while the app runs.
+* Leave the connection alone when a hot reload changes nothing.
+* Do not call it a crash when the device closed the app.
+* Attach the last 4000 lines of each log.
+* Drop the OOM draft when the core is closed.
+* Stop opening every installed app's package at launch.
+* Keep the VPN when its service is only slow to answer.
+* Draw with OpenGL until Flutter fixes its Vulkan teardown.
+* Read the exit reasons of earlier runs off the main thread.
+* Stop keeping the whole proxy list alive for the tray menu.
+* Hand widget taps to the running app however busy it is.
+* Wait for the core's status after the widget's restart.
+* Wrap the two unwrapped gRPC streams with cancelOnUnsubscribe.
+* Do not start the core again on Android's restart after a crash.
+* Start the core from the service again in release builds.
+* Stop reconnecting by itself after the desktop VPN service is lost.
+* Outline Control Center icon when off, filled when on.
+* Close a late-started component only after its start stage returns.
+* Ask a chain's provider terms when the widget opens the app for it.
+* Ask both Netflix titles at once in the service check.
+* Inset section headers and shrink the unblocker icon.
+* Connect from the iOS widget's Hi button without opening the app.
+* Fix cramped layouts in the service check, filter and active proxy card.
+* Ask for OpenVPN credentials when a JSON config without them is added.
+* Show the typed text in the config editor's proxy search.
+* Ask for OpenVPN credentials of the unblocker's profile.
+* Leave a proxy whose server closes every connection unanswered.
+* Do not use ref after leaving the profile details page while saving.
+* A send on a closed or unconnected bind is ErrClosed.
+* Update Russian translation.
+* Drop the disc around the kill switch icon in quick settings.
+* Start endpoints without holding the manager's lock.
+* Keep following the core's status when its stream is cut.
+* Route the TUN's own prefix on macOS so its DNS address stays in the tunnel.
+* Ask PlatformUtils, not Platform, in the client key and FilterNet code.
+* Let the app compile and start in a browser.
+* Pass Meta's browser check in the Meta AI service check.
+* A fallback that answers while a better server's detour connects gains no point.
+* Use uTLS, not Apple's TLS, for proxies behind a detour.
+* The issues found in the v5.9.15..main release review.
+* Hide the traffic light of the connect button in the background.
+* The issues found in the v6.1.0..main release review (2).
+* Keep the update dialog's buttons in one row on phones.
+* Make a readable report when the core cannot be set up.
+* The issues found in the v5.9.15..main release review.
+* Drop the invalid chip from protocols, tidy the speed test actions.
+* The issues found in the v6.1.0..main release review.
+* Stack the QR above the text in the narrow "Other device" dialog.
+* Map Xray packetEncoding none/packet to sing-box values.
+* Name chain profile proxies by their own name and let keep top manage them.
+* Keep the update notifier alive while an update runs.
+* The issues found in the v5.9.15..main release review.
+* Keep the proxy filter mode labels on one line on desktop.
+* Keep the kill switch row's icon and text like the other rows.
+* Keep a downloaded update and offer "Install" instead of a new download.
+* Open the report in a browser and save it to the device on phones.
+* Show the picked proxy as selected at the tap.
+* Stop long options from overlapping the next chain section.
+* Let the proxy filter mode labels wrap on phones.
+* Give proxy packet conns a working read deadline for QUIC.
+* Show speed and outbound in the notification again.
+* Dial MASQUE servers at plain IPv4 through a detour.
+* Keep quotes and spaces out of the fastforge recipes.
+* Align the auto select rows and the proxies buttons.
+* Always remove the firewall when the kill switch is turned off.
+* Finish the move to the core's sing-ffi bindings.
+* Align the proxies menu items and size the kill switch icon like the others.
+* The issues found in the third v6.0.0..main release review.
+* Use the core's sing-ffi bindings on Android, iOS and macOS.
+* Start the VPN again when Android ends the app's process.
+* Offer the SSTP client in the config editor.
+* Fix phone spoof method, move GitHub proxy to menu, redesign proxy filter.
+* The issues found in the second v6.0.0..main release review.
+* Bugs found in the v6.0.0..main release review.
+* Download through the running connection first, also in VPN mode.
+* A group takes a NODATA answer instead of asking every other server.
+* Keep Latin digits in the Persian home screen widgets.
+* No cut layouts on Android; Hiddify mark in iOS Control Center.
+* Report connecting until the tunnel is configured.
+* Publish the session only after the connect deadline is stopped.
+* Append pre-services to their own list.
+* Align the kill switch quick row with the chain rows.
+* Log why the control channel closed and accept lowercase cipher names.
+* Preserve wakes during idle connection cleanup.
+* Discard screen callbacks after tunnel stop.
+* Detach the dmg's volume reliably.
+* Extract the Windows Flutter SDK with tar.exe.
+* Ship the C++ runtime of the compiler that built the app.
+* Use one font for English and Persian so lines are spaced alike.
+* Extract the Windows Flutter SDK with tar.exe.
+* Failures in the main CI run.
+* Install Flutter from the stable channel when the job sets CHANNEL.
+* Issues found testing on the lab (consent, excluded ranges, keep top, QR, route test).
+* Issues found testing the changes since 6.0.0 on the lab.
+* Unlimited subscriptions on the details page; screen QR on X11.
+* Issues found testing the changes since 6.0.0 on the lab.
+* Pin hiddify-core again at the commit that restored dropped changes.
+* Bring back submodule commits that later pins dropped.
+* Match lowercased Windows WFP app IDs too.
+* Keep half-close and TCP Fast Open's early write under TCP masks.
+* Download everything in the core, with fallbacks; no GitHub proxy for rule sets.
+* Look a node's exit IP up apart from its test.
+* Name Windows 11 as 11 in reports and the issue form.
+* Show the auto group and the proxy on the smallest widget.
+* Tidy the proxy details dialog, device info and update pill.
+* Keep direct outbounds off the unblocker hop.
+* Redraw the window after it hides and shows.
+* Name the auto groups in the notification as the app does.
+* Never route the remote DNS servers direct.
+* Start in the system's dynamic colors, without a blue flash.
+* Leave the connection's slow start out of the download speed.
+* Read the desktop core's setup error before it is freed.
+* Draw flag emoji with the app's flag font on every platform.
+* Keep the client usable after Close on a network change.
+* Pause the core while the device sleeps.
+* Update the tray while the window is hidden.
+* Keep the options still when "Hold to stop" is toggled.
+* Say why a missing profile config could not be downloaded again.
+* The notification's Stop stops the VPN without opening an activity.
+* Don't navigate from the error page while routes are loading.
+* Offer each crash once and record why Android ended the VPN.
+* Build vaydns with its kcp-go fork so small MTUs work.
+* Record in the app log how the packet tunnel's runs end.
+* Set the system DNS for a macOS TUN made without a Network Extension.
+* Show a modded server list as ModPsiphon and keep its files apart.
+* Allow StartDeepSearch on the tunnel control service.
+* Read WFP results as 32-bit codes on Windows.
+* Treat a subscription expire below 2001 as unknown.
+* Accept only 2xx answers in URL tests.
+* Keep the phone layout on a foldable.
+* Restore Linux VPN service access after AppImage migration.
+* Match an unclean exit to the end Android recorded before the next start.
+* Stop WARP endpoints from nesting each other's registration errors.
+* Don't turn on Android services direct from the old Apple rule.
+* Adapt to name limits and make the smart pool carry held polls.
+* Name Xray subscription proxies by their remarks.
+* Refuse IPv6 before the sniff unless the proxy is verified to carry it.
+* Install.sh says why it needs the administrator password.
+* Install.sh installs what the app needs from the system.
+* Match process names case-insensitively on Windows.
+* Read <connection> blocks and drop a certificate without its key.
+* The battery check does not throw without UPower.
+* Router mode is offered only where the kernel has nftables.
+* System proxy is offered only where the desktop can set it.
+* Router mode connects without the VPN or system proxy question.
+* The tray's deprecation warning is not printed.
+* The software renderer runs without Impeller.
+* The window icon comes from the icon theme.
+* The .deb depends on the libraries the app loads.
+* Let the widget's Hi button run its intent instead of opening the app.
+* Show a toast when a ping test fails instead of rethrowing.
+* Draw the protocols tried first by their success, CDN routes included.
+* Decode the logo before the first frame so it does not pop in.
+* Make one-shot core calls wait for the setup after coming back.
+* Record why Android ended a run that never stopped the VPN.
+* Align the kill switch icon and text with the other rows.
+* The widget connects without opening an activity.
+* The logo keeps its space before it is decoded (#2789).
+* Leave SignPath's unsigned Windows files out of releases.
+* No ABI splits when building the app bundle.
+* Resolve Maven Central through Google's mirror.
+* Non-final resource IDs, which R8's resource shrinking needs.
+* The signed IPA check expects the widget extension too.
+* Build Android again when a download failed.
+* Run the Apple jobs on the xcode-27 runner label.
+* Build Android with JDK 21.
+* Build with Flutter 3.50.1, as the app now requires.
+* The iOS release check expects the widget's provisioning profile.
+* A subscription link with a host in another script is added.
+* A VPN that ended with its desktop service is a lost service, not a failed start.
+* Offer a start that hung on Android while it hangs, and after a stop that left it behind.
+* The Toggle shortcut can be added to the home screen again.
+* A stop has the core give up the start in progress.
+* Name GooseRelay in the keep-top list.
+* The goal button on the card in fastest too.
+* Confirm a single subscription update with a toast.
+* Explain the "Resolve destination" switch.
+* Remove the "Automatically check connection IP" switch (#2559).
+* Send shared app lists to the issues bot as a file.
+* Put back the received-data hunks lost from the dialog commit.
+* List Chain in Settings before the first profile is added.
+* Take the macOS minimum in the release notes from the Xcode project.
+* A profile the core can not read is an invalid profile, not an unexpected error.
+* Auto-selection lines ending in .* cover the installed apps under that prefix.
+* Ask for the store review only after a real use of a connection.
+* Show a cached country that comes without an IP.
+* A paused gRPC stream no longer stalls every call on the channel.
+* Every log line carries its error, not only the log file's.
+* Start and stop the proxy engine one at a time.
+* Coming back to the app sets the core up only once the close of going away has ended.
+* A network change no longer blocks the main thread in the core.
+* A denied notification permission no longer blocks connecting.
+* A failed core setup is the error of a profile import, not an uninitialized client.
+* A report includes the VPN service the app lost.
+* What was written in Report a problem is kept until it is sent.
+* Register the widget observer once the service has a Context.
+* Fall back to Flutter's software renderer when GTK has no OpenGL.
+* Use the GTK header bar only on GNOME, so KDE Wayland gets its native title bar.
+* Keep the portable build's settings in its own folder.
+* Name the iOS app bundle Hiddify.app instead of Runner.app.
+* Turning analytics off no longer freezes Android.
+* The deep search prompt says the search took a minute.
+* The network extension tells the core the app's version.
+* Pasting several subscription links no longer freezes the app.
+* Arrow keys leave a text field once the caret cannot move.
+* The core's lowest and balance groups show in the app language.
+* Reset the add retry only when loading really changes.
+* Clear the newer analyzer's lints in public main's newer code.
+* Clear the lint warnings of the newer analyzer.
+* Compile plugins that pin compileSdk below 34 against 34.
+* Startup under Riverpod 3's provider life-cycle.
+* Bundle the native assets next to the exe.
+* Turn off copyWith on the one-case failure unions.
+* Square flags from world_flags, the lion and sun from the app.
+* Keep ASCII digits readable in the config editor.
+
+#### Other
+
+* Record hiddify-core release 6.2.1.
+* Bump hiddify-core for the encrypted profile fixes and the new app key.
+* Record hiddify-core release 6.2.0.
+* Bump hiddify-core and track its main branch.
+* Bump hiddify-core, whose tests run in CI now.
+* Remove three unused imports.
+* Bump hiddify-core to 7e384f6d.
+* Update hiddify-core.
+* Bump hiddify-core to 70d31919.
+* Bump hiddify-core to 2005f3bc.
+* Bump hiddify-core to b05be84e.
+* Update hiddify-core.
+* Bump hiddify-core to b0a79190.
+* Bump hiddify-core to c0071946.
+* Bump hiddify-core to 7ca1675f.
+* Bump hiddify-core to c635e737.
+* Add the filter hints to the Russian locale.
+* Bump hiddify-core: fuzz the subscription and profile parsers.
+* Update hiddify-core.
+* Bump hiddify-core: a container on 172.19.0.0/16 has IPv4.
+* Bump hiddify-core to send the web build gzipped.
+* Update hiddify-core.
+* Sync Russian translation with English.
+* Bump FilterNet to cef5088 (v2.4.1).
+* Record hiddify-core release 6.1.1.
+* Update hiddify-core.
+* Update hiddify-core.
+* Publish a self-hosted F-Droid repo from the release APKs.
+* Bump hiddify-core to sing-box v1.15.0-beta.4.
+* Bump hiddify-core to the merged replace forks.
+* Bump hiddify-core to include the wireguard bind fix.
+* Add store metadata for IzzyOnDroid.
+* Record hiddify-core release 6.1.0.
+* Bump hiddify-core for the clean-clone android build.
+* Record hiddify-core release 6.1.2.
+* Record hiddify-core at 1d769f951.
+* Bump the actions group across 3 directories.
+* Move to Flutter 3.50.3.
+* Update Russian translation.
+* Add a macOS and Windows only build.
+* Fix home widget start/stale-state bugs, remove glance_widget.
+* Update the Russian translation.
+* Update hiddify-core.
+* Bump hiddify-core to the GPL-3.0-only license.
+* License the app under GPL-3.0 only.
+* Update core version to 6.1.0.
+* Bump hiddify-core for the macOS find level and sing-box log labels.
+* Bump hiddify-core to keep every submodule commit main pinned.
+* Merge remote-tracking branch 'origin/main'.
+* Update hiddify-core.
+* Bump hiddify-core for handshake_via=nat64 in links.
+* Ignore Firebase config files.
+* Update hiddify-core.
+* Update hiddify-core.
+* Bump hiddify-sing-box for the tailscale build fix.
+* Add an agent guide and one page per feature.
+* Bump hiddify-core for Aether's handshake_via and MiM NAT64.
+* Bump hiddify-core for Aether's MASQUE, WARP and Psiphon ideas.
+* Update hiddify-core.
+* Update hiddify-core.
+* Bump the actions group across 4 directories with 9 updates.
+* Update hiddify-core.
+* Sync the Russian translation with English.
+* Ios-full makes HiddifyCore.xcframework like ios.
+* A run that builds only the Google Play bundle.
+* A run that builds only the Android APKs.
+* Flutter 3.50.2.
+* A run that builds only the iOS IPA and the Android APKs.
+* Bump hiddify-core.
+* Never commit a .env.
+* A plain warp://auto line in the warp config.
+* Move to Flutter 3.50.
+* Format the Telegram channel dialog.
+* Bump hiddify-core.
+* Publish releases to Hiddify.App and pre-releases to Hiddify.Next.
+* Remove the kill switch's firewall rule when Hiddify is uninstalled.
+* Generate the config editor's schema and field docs.
+* Translate the missing Simplified and Traditional Chinese keys.
+* Update macOS runner version to macos-27 in workflows.
+* All Linux downloads of the latest release and the one-line install command.
+* Refresh pubspec.lock.
+* Ambient motion reads TickerMode.getValuesNotifier.
+* Send diagnostics with the Dart Sentry SDK.
+* Database recovery on sqlite3 3.
+* Material icons in public main's newer code.
+* Move public main's newer code to Riverpod 3.
+* Skip the native platform folders.
+* Use Material icons and in-app SVG logos, drop three icon packages.
+* Report to Sentry with the Dart SDK only.
+* Drop imports that riverpod_annotation already provides.
+* Replace APIs deprecated in Flutter 3.47 and drift 2.35.
+* Upgrade file_picker to 10.3.10 and dynamic_color to 1.9.
+* Move to Riverpod 3, freezed 4 and the analyzer 14 generators.
+* Mark freezed classes abstract or sealed.
+* Upgrade font_awesome_flutter to 11 and simple_icons to 16.
+* Move to Gradle 9.3.1, AGP 9.1.0 and Kotlin 2.4.0.
+* Upgrade sentry_flutter to 10.3.0.
+* Require Flutter 3.47.9.
+* The portable zip's launcher is signed by SignPath too.
+* SignPath signs the portable zip's launcher.
+* SignPath setup and what the release job does with it.
+* Sign the Windows release with SignPath.
+* Format the config value menu item.
+
 ## 6.1.1 (2026-12-20)
 
 #### New

@@ -4,11 +4,17 @@ import 'dart:math';
 import 'package:dartx/dartx.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:hiddify/features/profile/data/profile_parser.dart';
+import 'package:hiddify/singbox/model/singbox_config_enum.dart';
 
 part 'profile_entity.freezed.dart';
 part 'profile_entity.g.dart';
 
 enum ProfileType { remote, local }
+
+/// A profile's own chain: what the user [chosen] for it ([UserOverride.chain]), the extra security
+/// mode the profile itself [asked] for, which counts while the user chose nothing, and the profile the
+/// user picked for the chosen chain's hop ([UserOverride.chainProfileId]), null for the settings' hop.
+typedef ProfileChain = ({ChainStatus? chosen, ChainMode? asked, String? profileId});
 
 @freezed
 sealed class ProfileEntity with _$ProfileEntity {
@@ -44,6 +50,24 @@ sealed class ProfileEntity with _$ProfileEntity {
 
   String profileOverride() =>
       ProfileParser.profileOverride(populatedHeaders: populatedHeaders, userOverride: userOverride);
+
+  /// The profile as a chain hop runs it: with the filter for that ([UserOverride.hopFilter]) in place of
+  /// the one it has as the main profile. Only to read or edit that filter, never to save as it is.
+  ProfileEntity get asHop => copyWith(userOverride: userOverride?.hopFilter);
+
+  /// Which of the profile's proxies a chain hop runs, as the core takes it (hiddify-core
+  /// config.ChainProfileFilter).
+  Map<String, dynamic> get hopFilter =>
+      ProfileParser.hopFilter(populatedHeaders: populatedHeaders, hopFilter: userOverride?.hopFilter);
+
+  /// The profile's own chain; null when it takes the settings' one.
+  ProfileChain? get chain {
+    final chosen = userOverride?.chain;
+    final asked = ProfileParser.askedExtraSecurity(populatedHeaders: populatedHeaders, userOverride: userOverride);
+    if (chosen == null && asked == null) return null;
+    // the picked profile belongs to the user's own choice of a chain, never to one the subscription asks for
+    return (chosen: chosen, asked: asked, profileId: chosen == null ? null : userOverride?.chainProfileId);
+  }
 
   /// Every proxy of the profile is serverless: it connects straight to the sites, with no server between
   /// (the `serverless` header, set in [ProfileParser.withServerless]).
@@ -110,6 +134,17 @@ abstract class UserOverride with _$UserOverride {
     /// `extra-security` subscription header.
     String? extraSecurity,
 
+    /// The chain the user chose for this profile, over [extraSecurity], the subscription's
+    /// `extra-security` header and the app's own chain: off, extra security or the unblocker. How the
+    /// hop runs (WARP, Psiphon, ...) comes from the settings. Null until the user chose. Never set from a
+    /// subscription.
+    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) ChainStatus? chain,
+
+    /// The profile the hop of [chain] takes its proxies from, for this profile alone: the hop then runs
+    /// in [ChainMode.profile], whatever the settings say. Null takes the settings' hop. Kept while
+    /// [chain] is off, for when it is turned on again. Never set from a subscription.
+    String? chainProfileId,
+
     /// Enables TLS fragmentation using the user's own configured size/sleep.
     /// Unlike the `fragment` subscription header it carries no values, since
     /// the user's settings already hold them.
@@ -128,8 +163,16 @@ abstract class UserOverride with _$UserOverride {
     /// a large profile of which few work. Null is off.
     bool? keepTopFirstFound,
 
+    /// With only the working ones to run (`keepTop` -2), the most of them: the first that answer
+    /// (`keep-top-max`). Null for no limit.
+    int? keepTopMax,
+
     /// The countries keep top keeps proxies of (two-letter codes); null or empty for any.
     List<String>? keepTopCountries,
+
+    /// Keeps only the proxies whose server is in the country of their exit
+    /// (`keep-top-same-country`). Null is off.
+    bool? keepTopSameCountry,
 
     /// The protocols (sing-box types: `vless`, `hysteria2`, ...) of the profile's proxies that run,
     /// and only them; null or empty for any. None of them left, they all run.
@@ -178,6 +221,16 @@ abstract class UserOverride with _$UserOverride {
 
     /// Drops a proxy that is the same as one before it under another name. Null is off.
     bool? dropDuplicates,
+
+    /// Which of the profile's proxies run while a chain hop (extra security, the unblocker) takes its
+    /// proxies from this profile: the filter fields above, from [keepTop] on, for the hop alone. The
+    /// profile's own filter does not count there, nor this one while it is the main profile. Null
+    /// until the user chose: then as a profile whose filter was never touched.
+    UserOverride? hopFilter,
+
+    /// The password that opens the content of the subscription, when its server sends it locked with one:
+    /// the user gave it once, and every update needs it. Never sent to the core as an option.
+    String? openingPassword,
 
     /// Windows/Linux: whether to prefer elevated admin_bgservice for privileged
     /// proxy features. Subscription sync must not overwrite this field.

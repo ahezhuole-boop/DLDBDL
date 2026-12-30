@@ -178,6 +178,7 @@
         "untested": "belum diuji…",
         "modeTop": "$keep teratas",
         "modeWorking": "Hanya yang berfungsi",
+        "modeWorkingMax": "Berfungsi · maksimal $n",
         "modeChosen": "Pilihan Anda",
         "onlyAnswer": "$keep teratas · hanya $n yang merespons",
         "working": "berfungsi",
@@ -188,6 +189,11 @@
         "failed": "Uji kecepatan tidak dapat dimulai",
         "hint": "Ketuk: kecepatan unggah · Tahan: kecepatan unduh",
         "hintBoth": "Ketuk: kedua kecepatan · Tahan: kecepatan unduh"
+      },
+      "speedCheck": {
+        "title": "Pemeriksaan kecepatan otomatis",
+        "passed": "Lulus dalam ${seconds} dtk",
+        "failed": "Gagal"
       },
       "speedTest": {
         "title": "Tes kecepatan",
@@ -212,7 +218,10 @@
         "cleared": "Dihapus",
         "which": "Proksi mana",
         "shown": "Ditampilkan ($n)",
-        "chosen": "Dipilih ($n)"
+        "chosen": "Dipilih ($n)",
+        "untested": "Belum diuji ($n)",
+        "parallel": "Proksi sekaligus",
+        "parallelNote": "Menguji beberapa sekaligus lebih cepat, tetapi semuanya berbagi internet Anda, sehingga kecepatan masing-masing tampak lebih rendah. Satu per satu paling akurat."
       },
       "single": {
         "share": "Bagikan",
@@ -288,6 +297,7 @@
         "clipboardTip": "Tautan, konfigurasi, atau gambar kode QR · $shortcut",
         "fileTip": "File profil atau gambar kode QR",
         "screenTip": "Pilih kode QR di layar",
+        "clipboardNoText": "Salin dulu tautan atau konfigurasi",
         "clipboardEmpty": "Salin dulu tautan, konfigurasi, atau gambar kode QR",
         "fileEmpty": "Tidak ada profil atau kode QR di file ini"
       },
@@ -316,6 +326,7 @@
           "success": "Profil disimpan"
         },
         "invalidUrl": "URL tidak valid",
+        "skippedLinks": "Konfigurasi yang tidak dapat dibaca: ${count}\n${reason}",
         "add": {
           "failure": "Gagal menambahkan profil"
         },
@@ -374,22 +385,20 @@
         "adminPreferenceAskEachTime": "Tanya setiap kali",
         "adminPreferencePreferAdmin": "Selalu gunakan izin administrator",
         "adminPreferencePreferNoAdmin": "Selalu lanjutkan tanpa izin administrator",
-        "adminPreferenceReset": "Tanya setiap kali soal izin administrator"
+        "adminPreferenceReset": "Tanya setiap kali soal izin administrator",
+        "chainAppSetting": "Setelan aplikasi ($value)",
+        "chainProfileDefault": "Bawaan profil ($value)"
       },
       "filter": {
-        "title": "Filter",
-        "subtitle": "Diterapkan setelah setiap pembaruan langganan",
         "keepNames": "Hanya nama yang cocok",
         "dropNames": "Hapus nama yang cocok",
         "namesHint": "Satu per baris: teks atau ekspresi reguler",
-        "protocols": "Protokol",
-        "countries": "Negara (menurut bendera di nama)",
         "onlyThese": "Hanya ini",
         "removeThese": "Hapus ini",
-        "dropInsecure": "Hapus proxy yang tidak aman",
-        "dropDuplicates": "Hapus duplikat",
-        "dropDuplicatesHint": "Proxy yang sama dengan nama lain",
-        "noneLeft": "Jika filter tidak menyisakan proxy, semuanya dipakai."
+        "noneLeft": "Jika filter tidak menyisakan proxy, semuanya dipakai.",
+        "noneLeftNow": "Filter tidak menyisakan proxy, jadi semuanya dipakai.",
+        "filteredOut": "Tersaring",
+        "filteredOutCount": "Tersaring: $count dari $total. Tetap ada di profil, tetapi tidak dipakai."
       }
     },
     "logs": {
@@ -458,11 +467,16 @@
         "enableAnalytics": "Aktifkan analitik",
         "enableAnalyticsMsg": "Kirim analitik dan laporan kerusakan dari perangkat Anda untuk membantu meningkatkan aplikasi",
         "dynamicNotification": "Tampilkan kecepatan di notifikasi",
+        "externalControl": "Kontrol dari aplikasi lain",
+        "externalControlMsg": "Pintasan, Tasker, dan aplikasi lain dapat menghubungkan dan memutuskan VPN. Jika dimatikan, semuanya hanya membuka Hiddify.",
         "hapticFeedback": "Umpan balik haptik",
         "alwaysOnVpn": "VPN selalu aktif",
         "actionAtClosing": "Saat menutup jendela",
         "autoStart": "Mulai saat masuk",
+        "autoStartMsg": "Tersambung lagi jika tersambung saat Anda keluar dari aplikasi",
         "silentStart": "Mulai diminimalkan",
+        "trayModeLetter": "Tampilkan mode di ikon baki sistem",
+        "trayModeLetterMsg": "Saat terhubung, huruf kecil menunjukkan mode: V untuk VPN, P untuk proxy, S untuk proxy sistem, R untuk router",
         "ignoreBatteryOptimizations": "Nonaktifkan optimasi baterai",
         "ignoreBatteryOptimizationsMsg": "Hapus batasan untuk kinerja VPN yang optimal",
         "memoryLimit": "Batas memori",
@@ -654,16 +668,20 @@
         },
         "resolveDestination": "Resolusi tujuan",
         "ipv6Route": "IPv6",
+        "combineNetworks": "Gabungkan koneksi internet",
+        "combineNetworksHint": "Memakai Wi-Fi, data seluler, dan Ethernet secara bersamaan untuk menjangkau proxy Anda. Data seluler tetap terpakai meski ada Wi-Fi.",
         "ipv6RouteHelpTitle": "Mengapa IPv6 nonaktif?",
         "ipv6RouteTurnOnTitle": "Aktifkan IPv6?",
         "ipv6RouteTurnOn": "Aktifkan",
         "defaultOutbound": "Lalu lintas lain",
-        "defaultOutboundHelp": "Ke mana lalu lintas pergi saat tidak ada aturan di atas yang cocok.\n\nProxy mengirimnya lewat server Anda. Langsung mengirimnya tanpa proxy, jadi hanya lalu lintas yang dikirim aturan Anda ke proxy yang memakainya.\n\nUntuk memakai proxy hanya bagi beberapa aplikasi, tambahkan aturan dengan \"Keluar jika cocok\" diatur ke Proxy dan nama proses aplikasinya, lalu atur opsi ini ke Langsung. Nama tetap dicari lewat server Anda.",
+        "defaultOutboundHelp": "Ke mana lalu lintas pergi saat tidak ada aturan di atas yang cocok.\n\nProxy mengirimnya lewat server Anda. Langsung mengirimnya tanpa proxy, jadi hanya lalu lintas yang dikirim aturan Anda ke proxy yang memakainya. Blokir menolaknya, jadi hanya lalu lintas yang dikirim aturan Anda ke proxy atau langsung yang dapat terhubung.\n\nUntuk memakai proxy hanya bagi beberapa aplikasi, tambahkan aturan dengan \"Keluar jika cocok\" diatur ke Proxy dan nama proses aplikasinya, lalu atur opsi ini ke Langsung. Nama tetap dicari lewat server Anda.",
         "defaultOutboundModes": {
           "proxy": "Proxy",
           "direct": "Langsung",
+          "block": "Blokir",
           "proxyDescription": "Lalu lintas yang tidak cocok dengan aturan mana pun lewat proxy",
-          "directDescription": "Hanya lalu lintas yang dikirim aturan Anda ke proxy yang memakainya"
+          "directDescription": "Hanya lalu lintas yang dikirim aturan Anda ke proxy yang memakainya",
+          "blockDescription": "Lalu lintas yang tidak cocok dengan aturan mana pun diblokir"
         },
         "ipv6RouteHelp": "Sebagian besar proxy tidak punya IPv6 di sisi keluarnya.\n\nKoneksi yang tidak bisa dibawa proxy akan putus tepat setelah terbuka, dan peramban tidak pernah mencobanya lagi lewat IPv4, sehingga Google dan YouTube gagal dimuat.\n\nSaat aktif, setiap proxy diperiksa sekali saat tes koneksinya. IPv6 hanya dipakai lewat proxy yang mendukungnya; yang lain berjalan lewat IPv4 tanpa terasa.\n\nIPv6 selalu lewat di dalam VPN, tidak pernah di luarnya.",
         "ipv6Modes": {
@@ -678,6 +696,8 @@
       "dns": {
         "title": "DNS",
         "remoteDns": "DNS jarak jauh",
+        "remoteDnsOnly": "Gunakan hanya DNS jarak jauh Anda",
+        "remoteDnsOnlySubtitle": "Tidak ada server DNS cadangan untuk situs yang melalui proxy. Jika DNS Anda berhenti merespons, situs tersebut tidak akan terbuka.",
         "remoteDnsDomainStrategy": "Strategi domain DNS jarak jauh",
         "directDns": "Penyelesai server keluar (langsung)",
         "directDnsDomainStrategy": "Strategi domain keluar",
@@ -713,6 +733,7 @@
           "system": "Sistem",
           "gvisor": "gVisor"
         },
+        "tunNotWithKillSwitch": "Sistem dan Campuran tidak berfungsi dengan kill switch",
         "mixedPort": "Port proksi (SOCKS5/4, HTTP)",
         "tproxyPort": "Port proxy transparan",
         "directPort": "Port langsung",
@@ -723,6 +744,8 @@
         "closedInVpn": "tertutup di mode VPN, kecuali dibagikan",
         "proxySecret": "Rahasia proksi",
         "noSecret": "Tanpa rahasia: aplikasi atau perangkat apa pun yang mencapai port dapat memakainya",
+        "vpnNeedsSecret": "Atur rahasia proksi untuk berbagi di mode VPN",
+        "killSwitchBlocksLan": "Kill switch memblokir jaringan lokal. Izinkan di sana untuk berbagi",
         "generateSecret": "Buat baru",
         "removeSecret": "Hapus rahasia?",
         "removeSecretMsg": "Tanpa rahasia, aplikasi apa pun di perangkat ini, dan perangkat apa pun di jaringan saat berbagi, dapat memakai proksi tanpa pengguna atau kata sandi. Risiko ditanggung sendiri.",
@@ -791,7 +814,8 @@
             "msg": "Menambahkan pelindung ekstra untuk menjaga privasi data Anda, bahkan jika profil utama Anda tidak dipercaya"
           },
           "mainProfile": {
-            "title": "Profil utama"
+            "title": "Profil utama",
+            "ownChain": "Profil ini punya setelan sendiri"
           },
           "unblocker": {
             "title": "Pembuka blokir",
@@ -1156,6 +1180,21 @@
       "notEncrypted": "Log tidak terenkripsi",
       "title": "Hiddify mengalami crash terakhir kali",
       "msg": "Kirim laporan agar kami bisa memperbaikinya. Log ikut terkirim.",
+      "closedByDeviceTitle": "Perangkat Anda menutup Hiddify",
+      "closedByDeviceMsg": "VPN berhenti, tetapi ini bukan crash. Agar tetap aktif, matikan penghemat baterai untuk Hiddify, dan izinkan mulai otomatis jika ponsel Anda memiliki setelan itu.",
+      "closedByDeviceSteps": {
+        "msg": "VPN juga berhenti. Ini bukan crash. Untuk membantunya tetap aktif:",
+        "recents": "Biarkan di aplikasi terbaru",
+        "recentsMsg": "Jangan geser Hiddify hingga tertutup, atau kunci di sana.",
+        "battery": "Baterai",
+        "batteryMsg": "Biarkan Hiddify berjalan tanpa batasan.",
+        "batteryButton": "Nonaktifkan optimasi",
+        "autostart": "Mulai otomatis",
+        "autostartMsg": "Izinkan, jika ponsel Anda memiliki setelan itu.",
+        "appSettings": "Buka setelan aplikasi",
+        "sendReport": "Kirim laporan",
+        "dontShowAgain": "Jangan tampilkan lagi"
+      },
       "sendHiddify": "Kirim ke Hiddify",
       "sendHiddifyMsg": "Aplikasi mengunggah laporan sendiri",
       "sent": "Laporan terkirim. Terima kasih!",
@@ -1173,10 +1212,13 @@
         "prepareFailed": "Laporan tidak bisa disiapkan. Kembali dan coba lagi.",
         "uploading": "Mengunggah…",
         "save": "Simpan laporan",
-        "saveDesktopMsg": "Pilih tempat menyimpannya",
-        "saveMobileMsg": "Di menu, pilih Save to Files atau Downloads",
+        "saveMsg": "Pilih tempat menyimpannya",
         "openBot": "Buka bot dukungan dan ketuk Start",
         "openBotButton": "Buka bot",
+        "sendToBot": "Kirim laporan ke bot",
+        "sendToBotMsg": "Di menu, pilih Telegram, lalu bot",
+        "sendTelegram": "Kirim ke Telegram",
+        "download": "Unduh",
         "openMail": "Buka aplikasi email Anda",
         "openMailMsg": "Pesan baru ke $address dengan subjek yang sudah terisi",
         "openMailButton": "Buka email",
@@ -1229,10 +1271,13 @@
       "pickByHand": "Pilih proksi sendiri",
       "region": "Wilayah",
       "anyRegion": "Wilayah apa pun",
+      "sameCountry": "Keluar di negara server",
+      "sameCountryHint": "Mengecualikan proksi yang server dan titik keluarnya berada di negara berbeda, dan sebagian proksi di belakang CDN",
       "keepAnswering": "Pertahankan yang merespons",
       "keepingAnswering": "Hanya yang merespons berjalan",
       "answering": "Merespons",
       "everyOne": "Semua",
+      "keepingFirst": "$n pertama yang berfungsi berjalan, sisanya dijeda",
       "quick": "Tes cepat",
       "quickHint": "Berhenti setelah yang tercepat ditemukan",
       "quickHelp": "Apa fungsinya?",
@@ -1260,6 +1305,9 @@
       "wake": "Jalankan semua untuk dites",
       "offline": "Sambungkan untuk melihat ping dan mengetesnya.",
       "offlineTitle": "Tidak tersambung",
+      "otherProfileTitle": "Bukan profil aktif",
+      "otherProfile": "Profil lain sedang aktif. Beralihlah ke profil ini dan sambungkan untuk melihat ping.",
+      "switchProfile": "Beralih",
       "shown": "$n ditampilkan",
       "noMatch": "Tidak ada proksi yang cocok",
       "chosenHint": "Ketuk proksi di atas untuk memilihnya",
@@ -1331,6 +1379,12 @@
     "errorDetails": "Detail kesalahan",
     "reconnect": "Sambungkan kembali",
     "reconnectMsg": "Menyambungkan kembali untuk menerapkan perubahan…",
+    "forwarding": {
+      "title": "Penerusan IP di Windows memblokir VPN",
+      "message": "Fitur ini aktif untuk “${adapter}”. Mematikannya akan menghentikan hotspot seluler dan berbagi internet di adaptor itu. Hiddify menyalakannya lagi saat Anda memutuskan koneksi.",
+      "turnOff": "Matikan",
+      "failed": "Tidak dapat mematikan penerusan IP. Matikan hotspot seluler di Pengaturan Windows, lalu coba lagi."
+    },
     "health": {
       "title": "Pemeriksaan koneksi",
       "allGood": "Lalu lintas Anda tersambung",
@@ -1516,6 +1570,10 @@
       "missingPrivilegeMsg": "Mode VPN tidak dapat dimulai. Mulai ulang aplikasi sebagai administrator atau ubah mode layanan.",
       "tunAddressInUse": "VPN lain sedang aktif",
       "tunAddressInUseMsg": "Mode VPN tidak dapat dimulai. Matikan VPN lain atau ubah mode layanan.",
+      "portUnavailable": "Port ${port} tidak tersedia",
+      "portUnavailableMsg": "Sistem atau aplikasi lain sedang menggunakannya. Pilih port lain di pengaturan.",
+      "portUnavailableOffer": "Sistem atau aplikasi lain sedang menggunakannya. Hiddify dapat menggunakan port ${newPort} sebagai gantinya. Aplikasi dan perangkat yang Anda atur dengan port ${port} memerlukan port yang baru.",
+      "usePort": "Gunakan port ${port}",
       "invalidConfigOptions": "Opsi konfigurasi tidak valid",
       "invalidConfig": "Konfigurasi tidak valid",
       "missingConfig": "Konfigurasi profil ini tidak ditemukan. Perbarui profil, atau tambahkan lagi."

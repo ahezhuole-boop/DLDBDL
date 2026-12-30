@@ -292,6 +292,7 @@
           "success": "پروفایل خوندي شو"
         },
         "invalidUrl": "ناسم URL",
+        "skippedLinks": "هغه کانفیګونه چې ونه لوستل شول: ${count}\n${reason}",
         "add": {
           "failure": "پروفایل نه شو زیات"
         },
@@ -1125,10 +1126,13 @@
         "prepareFailed": "راپور برابر نه شو. شاته ولاړ شئ او بیا هڅه وکړئ.",
         "uploading": "پورته کېږي…",
         "save": "راپور خوندي کړئ",
-        "saveDesktopMsg": "وټاکئ چېرته یې ساتئ",
-        "saveMobileMsg": "په مېنو کې Save to Files یا Downloads غوره کړئ",
+        "saveMsg": "وټاکئ چېرته یې ساتئ",
         "openBot": "د ملاتړ بوټ پرانیزئ او پر Start کېکاږئ",
         "openBotButton": "بوټ پرانیزئ",
+        "sendToBot": "راپور بوټ ته ولېږئ",
+        "sendToBotMsg": "په مېنو کې Telegram او بیا بوټ غوره کړئ",
+        "sendTelegram": "Telegram ته لېږل",
+        "download": "ډاونلوډ",
         "openMail": "خپل د میل اپ پرانیزئ",
         "openMailMsg": "$address ته یو نوی پیغام، چې موضوع یې ډکه ده",
         "openMailButton": "میل پرانیزئ",
@@ -1283,6 +1287,12 @@
     "errorDetails": "د تېروتنې جزئیات",
     "reconnect": "بیا وصل کړئ",
     "reconnectMsg": "د بدلونونو د پلي کولو لپاره بیا وصلېږي…",
+    "forwarding": {
+      "title": "په Windows کې IP فارورډنګ د VPN مخه نیسي",
+      "message": "دا د “${adapter}” لپاره چالان دی. که بند یې کړئ، پر هغه موبایل هاټسپاټ او د انټرنېټ شریکول درېږي. کله چې اړیکه پرې کړئ، Hiddify یې بېرته چالانوي.",
+      "turnOff": "بندول",
+      "failed": "IP فارورډنګ بند نه شو. د Windows په تنظیماتو کې موبایل هاټسپاټ بند کړئ، بیا هڅه وکړئ."
+    },
     "health": {
       "title": "د اتصال چک",
       "allGood": "ستاسو ترافیک تېرېږي",
@@ -1468,6 +1478,10 @@
       "missingPrivilegeMsg": "د VPN حالت نه شي پیلېدای. اپ د مدیر په توګه بیا پیل کړئ یا د خدمت حالت بدل کړئ.",
       "tunAddressInUse": "بل VPN فعال دی",
       "tunAddressInUseMsg": "د VPN حالت نه شي پیلېدای. بل VPN بند کړئ یا د خدمت حالت بدل کړئ.",
+      "portUnavailable": "پورټ ${port} د لاسرسي وړ نه دی",
+      "portUnavailableMsg": "سیستم یا بل اپ یې کاروي. په تنظیماتو کې بل پورټ وټاکئ.",
+      "portUnavailableOffer": "سیستم یا بل اپ یې کاروي. Hiddify کولی شي پر ځای یې پورټ ${newPort} وکاروي. هغه اپونه او وسایل چې په پورټ ${port} مو تنظیم کړي، نوي پورټ ته اړتیا لري.",
+      "usePort": "پورټ ${port} وکاروئ",
       "invalidConfigOptions": "د ترتیب ناسم انتخابونه",
       "invalidConfig": "ناسم ترتیب",
       "missingConfig": "د دې پروفایل تنظیمات نشته. پروفایل تازه کړئ یا بیا یې زیات کړئ."

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiddify/core/localization/translations.dart';
+import 'package:hiddify/features/profile/model/download_problem.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
 import 'package:hiddify/features/profile/model/profile_failure.dart';
 import 'package:hiddify/features/profile/notifier/profiles_update_run.dart';
@@ -86,15 +87,50 @@ void main() {
     expect(find.text('2'), findsOneWidget, reason: 'failed');
     expect(find.text(strings.local(count: 4)), findsOneWidget);
 
-    // only the one failing for over 3 days is offered for deleting, checked
+    // only the one failing for over 3 days is offered for deleting, and the user checks it
     expect(find.text(strings.stale.title), findsOneWidget);
     expect(find.widgetWithText(CheckboxListTile, 'dead'), findsOneWidget);
     expect(find.widgetWithText(CheckboxListTile, 'broken'), findsNothing);
     expect(find.text('broken'), findsOneWidget, reason: 'listed with its error');
-    expect(find.text(strings.stale.delete(count: 1)), findsOneWidget);
+    expect(find.text(strings.stale.delete(count: 0)), findsOneWidget);
 
     await tester.tap(find.widgetWithText(CheckboxListTile, 'dead'));
     await tester.pump();
-    expect(find.text(strings.stale.delete(count: 0)), findsOneWidget);
+    expect(find.text(strings.stale.delete(count: 1)), findsOneWidget);
+  });
+
+  // hiddify-app#3143
+  testWidgets('a subscription its server says is gone is offered for deleting at once', (tester) async {
+    final c = container();
+    final t = await c.read(translationsProvider.future);
+    final strings = t.pages.profiles.updateAll;
+    ProfileFailure http(DownloadProblem problem, int code) => ProfileFailure.download(problem, statusCode: code);
+    c.read(profilesUpdateRunProvider.notifier)
+      ..begin()
+      ..plan([remote('gone'), remote('down')], localCount: 0)
+      ..step('gone', ProfileUpdateStep.failed, error: http(DownloadProblem.notFound, 404), failingSince: now)
+      ..step('down', ProfileUpdateStep.failed, error: http(DownloadProblem.serverError, 503), failingSince: now)
+      ..finish();
+
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: const MaterialApp(home: Scaffold(body: ProfilesUpdateDialog())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(strings.gone.title), findsOneWidget);
+    expect(find.text(strings.stale.title), findsNothing, reason: 'it has not failed for 3 days');
+    final tile = find.widgetWithText(CheckboxListTile, 'gone');
+    expect(tester.widget<CheckboxListTile>(tile).value, isFalse, reason: 'the user picks');
+    expect(find.widgetWithText(CheckboxListTile, 'down'), findsNothing);
+
+    await tester.tap(tile);
+    await tester.pump();
+    expect(find.text(strings.stale.delete(count: 1)), findsOneWidget);
   });
 }

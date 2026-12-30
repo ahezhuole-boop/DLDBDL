@@ -46,6 +46,19 @@ void main() {
     expect(connectionRouteOf(base.copyWith(enableTun: false, routerMode: true)), (proxy: '', vpn: true));
   });
 
+  // the VPN refuses what no rule matches, the subscription's update too
+  test('VPN mode with other traffic blocked: by the port of the app itself', () async {
+    expect(base.appProxyPort, 0, reason: 'no port unless it is needed');
+    await container.read(ConfigOptions.defaultOutbound.notifier).update(DefaultOutbound.block);
+    final options = container.read(ConfigOptions.singboxConfigOptions).copyWith(enableTun: true);
+    expect(options.appProxyPort, greaterThan(0));
+    expect(options.appProxySecret, isNotEmpty);
+    expect(connectionRouteOf(options), (
+      proxy: 'socks5://hiddify:${Uri.encodeComponent(options.appProxySecret)}@127.0.0.1:${options.appProxyPort}',
+      vpn: false,
+    ));
+  });
+
   test('proxy mode: the local port, with the secret only when it asks for one', () {
     final proxy = base.copyWith(enableTun: false);
     expect(connectionRouteOf(proxy), (proxy: 'socks5://127.0.0.1:12334', vpn: false));
@@ -102,16 +115,37 @@ void main() {
     }
   });
 
-  test('the options a profile is only checked with do not move the route', () async {
+  // The app opened again, or its widget, on a VPN that was already up sent the core no options: the
+  // downloads went over the device's own network, which on Android is outside the VPN.
+  test('a connection this run of the app did not start has the route of the settings', () async {
+    final service = container.read(Provider((ref) => HiddifyCoreService(ref, core: _Core())));
+    expect(service.connectionRoute, noConnectionRoute);
+    service.statusController.add(const CoreStatus.started());
+    await container.read(ConfigOptions.serviceMode.notifier).update(ServiceMode.tun);
+    expect(service.connectionRoute, (proxy: '', vpn: true));
+    await container.read(ConfigOptions.serviceMode.notifier).update(ServiceMode.proxy);
+    expect(service.connectionRoute.proxy, startsWith('socks5://127.0.0.1:'));
+    service.statusController.add(const CoreStatus.stopped());
+    expect(service.connectionRoute, noConnectionRoute);
+  });
+
+  test('the options the connection was sent decide the route', () async {
     final service = container.read(Provider((ref) => HiddifyCoreService(ref, core: _Core())));
     final proxy = base.copyWith(enableTun: false);
     expect((await service.changeOptions(proxy).run()).isRight(), isTrue);
     service.statusController.add(const CoreStatus.started());
     expect(service.connectionRoute, (proxy: 'socks5://127.0.0.1:12334', vpn: false));
-    // a profile added while connected is checked with its own overrides, here another port
-    final checked = await service.changeOptions(proxy.copyWith(mixedPort: 2080), forConnection: false).run();
-    expect(checked.isRight(), isTrue);
-    expect(service.connectionRoute, (proxy: 'socks5://127.0.0.1:12334', vpn: false));
+  });
+
+  // The widget's background engine sends no connection options: it says what the connection runs
+  // with. On iOS its service hears "connected" as soon as the core is set up, so every download
+  // after the first one (a second try, a link in the subscription) left the connection.
+  test('the route the widget follows stays once the status says connected', () {
+    final service = container.read(Provider((ref) => HiddifyCoreService(ref, core: _Core())));
+    service.followed = base.copyWith(enableTun: true);
+    expect(service.connectionRoute, (proxy: '', vpn: true));
+    service.statusController.add(const CoreStatus.started());
+    expect(service.connectionRoute, (proxy: '', vpn: true));
   });
 }
 

@@ -66,8 +66,14 @@ APP_COMMIT:=$(shell git rev-parse --short=7 HEAD 2>/dev/null)
 # when the commit was made, shown next to the hash on the About page; no space and no quotes: a
 # recipe with either makes GNU make on Windows run fastforge through sh, which cannot find fastforge.bat
 APP_COMMIT_DATE:=$(shell git log -1 --format=%cd --date=format:%Y/%m/%d_%H:%M HEAD 2>/dev/null)
-BUILD_ARGS=--dart-define sentry_dsn=$(SENTRY_DSN) --dart-define commit=$(APP_COMMIT) --dart-define commit_date=$(APP_COMMIT_DATE)
-DISTRIBUTOR_ARGS=--skip-clean --build-target $(TARGET) --build-dart-define sentry_dsn=$(SENTRY_DSN) --build-dart-define commit=$(APP_COMMIT) --build-dart-define commit_date=$(APP_COMMIT_DATE)
+# b1 when CI builds the tag v6.3.0.b1, the first beta of 6.3.0; empty in every other build. The version
+# itself stays 6.3.0: the stores take the betas and the release as builds of one version
+ifeq ($(GITHUB_REF_TYPE),tag)
+APP_BETA:=$(filter b%,$(word 4,$(subst ., ,$(GITHUB_REF_NAME))))
+endif
+export APP_BETA
+BUILD_ARGS=--dart-define sentry_dsn=$(SENTRY_DSN) --dart-define commit=$(APP_COMMIT) --dart-define commit_date=$(APP_COMMIT_DATE) --dart-define beta=$(APP_BETA)
+DISTRIBUTOR_ARGS=--skip-clean --build-target $(TARGET) --build-dart-define sentry_dsn=$(SENTRY_DSN) --build-dart-define commit=$(APP_COMMIT) --build-dart-define commit_date=$(APP_COMMIT_DATE) --build-dart-define beta=$(APP_BETA)
 
 
 
@@ -289,7 +295,7 @@ android-apk-release:
 	  --skip-clean \
 	  --build-target=$(TARGET) \
 	  --build-target-platform=android-arm,android-arm64,android-x64 \
-	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE)
+	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) --build-dart-define=beta=$(APP_BETA)
 	ls -R build/app/outputs
 
 android-aab-release:
@@ -298,7 +304,7 @@ android-aab-release:
 	  --targets aab \
 	  --skip-clean \
 	  --build-target=$(TARGET) \
-	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) \
+	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) --build-dart-define=beta=$(APP_BETA) \
 	  --build-dart-define=release=google-play
 
 # fastforge runs `flutter build windows` itself before packing, which re-copies fresh
@@ -325,12 +331,14 @@ windows-zip-release:
 	  --targets zip \
 	  --skip-clean \
 	  --build-target=$(TARGET) \
-	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) \
+	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) --build-dart-define=beta=$(APP_BETA) \
 	  --build-dart-define=portable=true \
 	  $(WINDOWS_PACKAGE_HOOK)
 # 	repacking needs Windows' own tar.exe: GNU tar from Git Bash ignores -a for .zip and writes a plain tar
 	@LAUNCHER="$$(pwd)/$(WINDOWS_PORTABLE_LAUNCHER)"; \
 	test -f "$$LAUNCHER" || { echo "missing $(WINDOWS_PORTABLE_LAUNCHER)"; exit 1; }; \
+	if grep -aqiE '(vcruntime|msvcp|ucrtbase|api-ms-win-crt)[a-z0-9_-]*\.dll' "$$LAUNCHER"; then \
+	  echo "$(WINDOWS_PORTABLE_LAUNCHER) needs the Visual C++ runtime, which is not beside it (windows/launcher/CMakeLists.txt)"; exit 1; fi; \
 	FULL_PATH=$$(ls dist/*/*.zip | head -n 1); \
 	ZIP_DIR=$$(dirname "$$FULL_PATH"); \
 	ZIP_FILE=$$(basename "$$FULL_PATH"); \
@@ -356,7 +364,7 @@ windows-exe-release:
 	  --targets exe \
 	  --skip-clean \
 	  --build-target=$(TARGET) \
-	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) \
+	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) --build-dart-define=beta=$(APP_BETA) \
 	  $(WINDOWS_PACKAGE_HOOK)
 
 windows-msix-release:
@@ -365,7 +373,7 @@ windows-msix-release:
 	  --targets msix \
 	  --skip-clean \
 	  --build-target=$(TARGET) \
-	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) \
+	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) --build-dart-define=beta=$(APP_BETA) \
 	  $(WINDOWS_PACKAGE_HOOK)
 
 linux-release: linux-deb-release linux-rpm-release linux-appimage-release
@@ -382,7 +390,7 @@ linux-deb-release:
 	--targets deb \
 	--skip-clean \
 	--build-target=$(TARGET) \
-	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE)
+	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) --build-dart-define=beta=$(APP_BETA)
 
 # Fedora, RHEL, openSUSE. The bundle's libsentry links the build host's (Ubuntu's) libcurl, whose
 # symbols carry the CURL_OPENSSL_4 version that Fedora's libcurl lacks: rpmbuild would require it
@@ -397,7 +405,7 @@ linux-rpm-release:
 	--targets rpm \
 	--skip-clean \
 	--build-target=$(TARGET) \
-	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE)
+	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) --build-dart-define=beta=$(APP_BETA)
 
 
 # ==============================================================================
@@ -435,7 +443,7 @@ linux-appimage-release:
 	--targets appimage \
 	--skip-clean \
 	--build-target=$(TARGET) \
-	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE)
+	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) --build-dart-define=beta=$(APP_BETA)
 	@$(YELLOW)Post-processing AppImage$(DONE)
 	bash linux/packaging/appimage/repackage.sh dist
 	@$(GREEN)Successful$(DONE)

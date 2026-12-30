@@ -6,11 +6,15 @@ import 'package:fpdart/fpdart.dart';
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/core/preferences/preferences_provider.dart';
+import 'package:hiddify/core/widget/ambient_motion.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
+import 'package:hiddify/features/profile/model/profile_entity.dart';
+import 'package:hiddify/features/profile/notifier/active_profile_notifier.dart';
 import 'package:hiddify/features/proxy/data/proxy_data_providers.dart';
 import 'package:hiddify/features/proxy/data/proxy_repository.dart';
 import 'package:hiddify/features/proxy/model/proxy_failure.dart';
 import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart';
+import 'package:hiddify/features/proxy/overview/proxies_overview_page.dart';
 import 'package:hiddify/features/proxy/widget/proxy_tile.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/hiddifycore/generated/google/protobuf/timestamp.pb.dart';
@@ -54,8 +58,12 @@ class _Repository implements ProxyRepository {
 
   final uploaded = <(String, int)>[];
 
+  /// How many at once each speed test asked for.
+  final parallels = <int>[];
+
   @override
-  TaskEither<ProxyFailure, Unit> uploadTest(String tag, int bytes) {
+  TaskEither<ProxyFailure, Unit> uploadTest(String tag, int bytes, {int parallel = 1}) {
+    parallels.add(parallel);
     uploaded.add((tag, bytes));
     return TaskEither.right(unit);
   }
@@ -79,7 +87,8 @@ class _Repository implements ProxyRepository {
   }
 
   @override
-  TaskEither<ProxyFailure, Unit> downloadTest(String tag, int bytes) {
+  TaskEither<ProxyFailure, Unit> downloadTest(String tag, int bytes, {int parallel = 1}) {
+    parallels.add(parallel);
     downloaded.add((tag, bytes));
     return TaskEither.right(unit);
   }
@@ -105,6 +114,11 @@ OutboundInfo proxy(String tag, int delay, {int testedAt = 1, bool group = false}
   urlTestTime: Timestamp.fromDateTime(DateTime.fromMillisecondsSinceEpoch(testedAt * 1000, isUtc: true)),
 );
 
+class _NoProfile extends ActiveProfile {
+  @override
+  Stream<ProfileEntity?> build() => Stream.value(null);
+}
+
 void main() {
   late _Repository repository;
   late _Notifications notifications;
@@ -118,6 +132,7 @@ void main() {
       overrides: [
         serviceRunningProvider.overrideWithValue(true),
         proxyRepositoryProvider.overrideWithValue(repository),
+        activeProfileProvider.overrideWith(_NoProfile.new),
         inAppNotificationControllerProvider.overrideWithValue(notifications),
         translationsProvider.overrideWith((ref) => AppLocale.en.build()),
       ],
@@ -242,6 +257,74 @@ void main() {
       proxy('b', 150),
     ];
     expect(await stream(tester, after, selected: 'lowest'), ['balance', 'lowest', 'b', 'a']);
+  });
+
+  // #3109: a tap changed nothing on the page until the first new ping
+  group('the test button', () {
+    final idle = find.widgetWithIcon(FloatingActionButton, Icons.bolt_rounded);
+    final busy = find.descendant(
+      of: find.byType(FloatingActionButton),
+      matching: find.byType(CircularProgressIndicator),
+    );
+
+    Future<void> page(WidgetTester tester) async {
+      await open(tester);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(container: container, child: const MaterialApp(home: ProxiesOverviewPage())),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('turns until every proxy has a new result', (tester) async {
+      await page(tester);
+      final rest = [proxy('lowest', 80, group: true), proxy('asleep', 0)..resting = true];
+      await stream(tester, [...rest, proxy('a', 100), proxy('b', 200)]);
+      await tester.pump();
+      await tester.tap(idle);
+      await tester.pump();
+      expect(repository.tested, ['select']);
+      expect(busy, findsOneWidget);
+      expect(idle, findsNothing);
+      await tester.tap(find.byType(FloatingActionButton).last);
+      expect(repository.tested, ['select'], reason: 'no second test meanwhile');
+
+      await stream(tester, [...rest, proxy('a', 90, testedAt: 9), proxy('b', 200)]);
+      await tester.pump();
+      expect(busy, findsOneWidget);
+      // a timeout is a result too
+      await stream(tester, [...rest, proxy('a', 90, testedAt: 9), proxy('b', 65535, testedAt: 9)]);
+      await tester.pump();
+      expect(idle, findsOneWidget);
+      await tester.pump(const Duration(seconds: 1)); // the entrance of the rows
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('is offered again when the core refuses, or a proxy never gets a result', (tester) async {
+      await page(tester);
+      await stream(tester, [proxy('a', 100)]);
+      await tester.pump();
+      repository.testFails = true;
+      await tester.tap(idle);
+      await tester.pump();
+      await tester.pump();
+      expect(idle, findsOneWidget);
+      expect(notifications.errors, hasLength(1));
+
+      repository.testFails = false;
+      await tester.tap(idle);
+      await tester.pump();
+      expect(busy, findsOneWidget);
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pump();
+      expect(idle, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('is not there with nothing to test', (tester) async {
+      await page(tester);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   group('proxy row', () {
@@ -370,12 +453,45 @@ void main() {
     expect(repository.uploaded, isEmpty);
   });
 
+  testWidgets('a speed test of the ones not tested yet goes on with the next fastest', (tester) async {
+    await open(tester);
+    // p5 did not answer its ping
+    final items = [proxy('p5', 65535), for (var i = 1; i <= 4; i++) proxy('p$i', i * 100)];
+    await stream(tester, items);
+    await tester.runAsync(() => container.read(ConfigOptions.uploadTestLimit.notifier).update(2));
+    await notifier().speedTestAll(untestedOnly: true);
+    expect(repository.uploaded.map((e) => e.$1), ['p1', 'p2']);
+    items[1].uploadSpeed = Int64(1000);
+    items[2].uploadSpeed = Int64(-1);
+    items[3].uploadQueued = true;
+    await stream(tester, items);
+    repository.uploaded.clear();
+    await notifier().speedTestAll(untestedOnly: true);
+    expect(repository.uploaded.map((e) => e.$1), ['p4', 'p5']);
+  });
+
   testWidgets('a speed test set to all of them tests the group', (tester) async {
     await open(tester);
     await stream(tester, [proxy('a', 300), proxy('b', 100), proxy('c', 200)]);
     await tester.runAsync(() => container.read(ConfigOptions.uploadTestLimit.notifier).update(0));
     await notifier().speedTestAll();
     expect(repository.uploaded, [('select', 1 << 20)]);
+  });
+
+  testWidgets('a speed test of the list measures as many at once as it is set; one of a proxy, alone', (tester) async {
+    await open(tester);
+    await stream(tester, [proxy('a', 300), proxy('b', 100)]);
+    await notifier().speedTestAll();
+    expect(repository.parallels, [1]);
+    await tester.runAsync(() async {
+      await container.read(ConfigOptions.speedTestParallel.notifier).update(3);
+      await container.read(ConfigOptions.speedTestDirection.notifier).update(SpeedTestDirection.both);
+    });
+    await notifier().speedTestAll();
+    expect(repository.parallels, [1, 3, 3]);
+    await notifier().uploadTest('a');
+    await notifier().downloadTest('a');
+    expect(repository.parallels, [1, 3, 3, 1, 1]);
   });
 
   test('the fastest proxies are those that answered, by their ping', () {
@@ -474,5 +590,76 @@ void main() {
     await tester.pump();
     expect(container.read(proxiesOverviewNotifierProvider).requireValue!.tag, 'select');
     expect(notifier().groups.map((g) => g.tag), ['select']);
+  });
+
+  group('the proxies in use', () {
+    OutboundGroupList list(String selected) => OutboundGroupList(
+      items: [
+        OutboundGroup(
+          tag: 'select',
+          selectable: true,
+          selected: selected,
+          inUse: [selected],
+          items: [
+            proxy('lowest', 100, group: true),
+            proxy('balance', 100, group: true),
+            for (final tag in ['a', 'b', 'c', 'd']) proxy(tag, 100),
+          ],
+        ),
+        OutboundGroup(tag: 'lowest', selected: 'b', inUse: ['b'], items: [proxy('b', 100)]),
+        OutboundGroup(tag: 'balance', selected: 'a', inUse: ['a', 'c', 'd'], items: [proxy('a', 100)]),
+        OutboundGroup(tag: 'turns', selected: 'a', items: [proxy('a', 100)]),
+        OutboundGroup(tag: 'nested', selected: 'lowest', inUse: ['lowest'], items: [proxy('lowest', 100)]),
+        OutboundGroup(tag: 'loop', selected: 'loop', inUse: ['loop'], items: [proxy('loop', 100)]),
+      ],
+    );
+    Set<String> inUse(String selected) => proxiesInUse(list(selected).items.first, list(selected).items);
+
+    test('are those of the automatic mode selected', () {
+      expect(inUse('lowest'), {'b'});
+      expect(inUse('balance'), {'a', 'c', 'd'}, reason: 'all it spreads over, not only the one it shows');
+      expect(inUse('nested'), {'b'});
+    });
+
+    test('are none for a pick of the user, or a mode that turns with every connection', () {
+      expect(inUse('b'), isEmpty);
+      expect(inUse('turns'), isEmpty);
+      expect(inUse('loop'), isEmpty);
+    });
+
+    testWidgets('have a dot on their flag, which goes when the user picks one', (tester) async {
+      await open(tester);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: ProxiesOverviewPage()),
+        ),
+      );
+      repository.updates.add(right(list('balance')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final dot = find.byKey(const ValueKey('in-use'));
+      Set<String> marked() => {
+        for (final tile in tester.widgetList<ProxyTile>(find.ancestor(of: dot, matching: find.byType(ProxyTile))))
+          tile.proxy.tag,
+      };
+      expect(marked(), {'a', 'c', 'd'});
+
+      // it blinks for as long as it is seen, past the time the decoration runs
+      final light = find.descendant(of: dot.first, matching: find.byType(Opacity));
+      expect(light, findsNothing, reason: 'nothing may move yet');
+      allowAmbientMotion(true);
+      await tester.pump(ambientFor + const Duration(seconds: 1));
+      expect(ambientMotion.value, isFalse);
+      expect(light, findsOneWidget);
+      allowAmbientMotion(false);
+      await tester.pump();
+      expect(light, findsNothing);
+
+      await notifier().changeProxy('select', 'c');
+      await tester.pump();
+      expect(marked(), isEmpty, reason: 'the row picked is filled');
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 }

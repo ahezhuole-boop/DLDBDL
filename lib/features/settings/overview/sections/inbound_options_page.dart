@@ -2,12 +2,14 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/model/environment.dart';
+import 'package:hiddify/features/auto_start/widget/auto_start_tile.dart';
 import 'package:hiddify/features/common/qr_code_dialog.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/features/settings/widget/lan_sharing_tile.dart';
 import 'package:hiddify/features/settings/widget/preference_tile.dart';
 import 'package:hiddify/features/settings/widget/proxy_secret_editor.dart';
 import 'package:hiddify/features/settings/widget/tun_excluded_ranges_tile.dart';
+import 'package:hiddify/features/settings/widget/tun_implementation_tile.dart';
 import 'package:hiddify/singbox/model/singbox_config_enum.dart';
 import 'package:hiddify/utils/utils.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -55,6 +57,8 @@ class InboundOptionsPage extends HookConsumerWidget with AppLogger {
             icon: Icons.tune_rounded,
             presentChoice: (value) => value.present(t),
           ),
+          // a router has to come back by itself after a restart (#3122)
+          if (mode == ServiceMode.router) const AutoStartTile(),
           // the TUN's own settings mean nothing to the proxy modes
           if (vpn) ...[
             SwitchListTile.adaptive(
@@ -74,14 +78,7 @@ class InboundOptionsPage extends HookConsumerWidget with AppLogger {
               ),
             // the kill switch keeps everything in the tunnel
             TunExcludedRangesTile(killSwitch: killSwitch),
-            ChoicePreferenceWidget(
-              selected: ref.watch(ConfigOptions.tunImplementation),
-              preferences: ref.watch(ConfigOptions.tunImplementation.notifier),
-              choices: TunImplementation.values,
-              title: text.tunImplementation,
-              icon: Icons.trip_origin_rounded,
-              presentChoice: (value) => value.present(t),
-            ),
+            const TunImplementationTile(),
           ],
           _GroupHeader(text.localProxy),
           ValuePreferenceWidget(

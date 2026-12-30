@@ -624,6 +624,8 @@ class OutboundInfo extends $pb.GeneratedMessage {
     IpInfo? serverIpinfo,
     $core.bool? uploadQueued,
     $core.bool? downloadQueued,
+    AuthChallenge? authChallenge,
+    TransferCheck? transferCheck,
   }) {
     final result = create();
     if (tag != null) result.tag = tag;
@@ -660,6 +662,8 @@ class OutboundInfo extends $pb.GeneratedMessage {
     if (serverIpinfo != null) result.serverIpinfo = serverIpinfo;
     if (uploadQueued != null) result.uploadQueued = uploadQueued;
     if (downloadQueued != null) result.downloadQueued = downloadQueued;
+    if (authChallenge != null) result.authChallenge = authChallenge;
+    if (transferCheck != null) result.transferCheck = transferCheck;
     return result;
   }
 
@@ -707,6 +711,8 @@ class OutboundInfo extends $pb.GeneratedMessage {
     ..aOM<IpInfo>(32, _omitFieldNames ? '' : 'serverIpinfo', subBuilder: IpInfo.create)
     ..aOB(33, _omitFieldNames ? '' : 'uploadQueued')
     ..aOB(34, _omitFieldNames ? '' : 'downloadQueued')
+    ..aOM<AuthChallenge>(35, _omitFieldNames ? '' : 'authChallenge', subBuilder: AuthChallenge.create)
+    ..aOM<TransferCheck>(36, _omitFieldNames ? '' : 'transferCheck', subBuilder: TransferCheck.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1032,6 +1038,685 @@ class OutboundInfo extends $pb.GeneratedMessage {
   $core.bool hasDownloadQueued() => $_has(33);
   @$pb.TagNumber(34)
   void clearDownloadQueued() => $_clearField(34);
+
+  @$pb.TagNumber(35)
+  AuthChallenge get authChallenge => $_getN(34);
+  @$pb.TagNumber(35)
+  set authChallenge(AuthChallenge value) => $_setField(35, value);
+  @$pb.TagNumber(35)
+  $core.bool hasAuthChallenge() => $_has(34);
+  @$pb.TagNumber(35)
+  void clearAuthChallenge() => $_clearField(35);
+  @$pb.TagNumber(35)
+  AuthChallenge ensureAuthChallenge() => $_ensure(34);
+
+  @$pb.TagNumber(36)
+  TransferCheck get transferCheck => $_getN(35);
+  @$pb.TagNumber(36)
+  set transferCheck(TransferCheck value) => $_setField(36, value);
+  @$pb.TagNumber(36)
+  $core.bool hasTransferCheck() => $_has(35);
+  @$pb.TagNumber(36)
+  void clearTransferCheck() => $_clearField(36);
+  @$pb.TagNumber(36)
+  TransferCheck ensureTransferCheck() => $_ensure(35);
+}
+
+/// AuthChallenge is a form a VPN server (OpenConnect, OpenVPN) shows during the login, such as one for
+/// a one-time code. Its login stays open until it is answered or the server gives up. When error also
+/// says "authentication failed" without "dynamic challenge required", what it refused is the profile's
+/// user name and password: those are corrected in the profile instead.
+class AuthChallenge extends $pb.GeneratedMessage {
+  factory AuthChallenge({
+    $core.String? id,
+    $core.String? message,
+    $core.String? error,
+    $core.Iterable<AuthField>? fields,
+    AuthBrowser? browser,
+  }) {
+    final result = create();
+    if (id != null) result.id = id;
+    if (message != null) result.message = message;
+    if (error != null) result.error = error;
+    if (fields != null) result.fields.addAll(fields);
+    if (browser != null) result.browser = browser;
+    return result;
+  }
+
+  AuthChallenge._();
+
+  factory AuthChallenge.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory AuthChallenge.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'AuthChallenge',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'), createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'message')
+    ..aOS(3, _omitFieldNames ? '' : 'error')
+    ..pPM<AuthField>(4, _omitFieldNames ? '' : 'fields',
+        subBuilder: AuthField.create)
+    ..aOM<AuthBrowser>(5, _omitFieldNames ? '' : 'browser',
+        subBuilder: AuthBrowser.create)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthChallenge clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthChallenge copyWith(void Function(AuthChallenge) updates) =>
+      super.copyWith((message) => updates(message as AuthChallenge)) as AuthChallenge;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static AuthChallenge create() => AuthChallenge._();
+  @$core.override
+  AuthChallenge createEmptyInstance() => create();
+  static $pb.PbList<AuthChallenge> createRepeated() => $pb.PbList<AuthChallenge>();
+  @$core.pragma('dart2js:noInline')
+  static AuthChallenge getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AuthChallenge>(create);
+  static AuthChallenge? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get message => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set message($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMessage() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMessage() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get error => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set error($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasError() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearError() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<AuthField> get fields => $_getList(3);
+
+  @$pb.TagNumber(5)
+  AuthBrowser get browser => $_getN(4);
+  @$pb.TagNumber(5)
+  set browser(AuthBrowser value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasBrowser() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearBrowser() => $_clearField(5);
+  @$pb.TagNumber(5)
+  AuthBrowser ensureBrowser() => $_ensure(4);
+}
+
+/// AuthBrowser is a web page the user signs in on, for a server with single sign-on (SAML). The app opens it
+/// in a browser of its own, through SignInProxy, and answers with an AuthBrowserResult once the page reached
+/// what the server waits for: one of callback_prefixes, cookies or headers is set.
+class AuthBrowser extends $pb.GeneratedMessage {
+  factory AuthBrowser({
+    $core.String? url,
+    $core.Iterable<$core.String>? callbackPrefixes,
+    $core.String? finalUrl,
+    $core.Iterable<$core.String>? cookies,
+    $core.Iterable<$core.String>? earlyCookies,
+    $core.Iterable<$core.String>? headers,
+    $core.Iterable<$core.String>? alternativeHeaders,
+  }) {
+    final result = create();
+    if (url != null) result.url = url;
+    if (callbackPrefixes != null)
+      result.callbackPrefixes.addAll(callbackPrefixes);
+    if (finalUrl != null) result.finalUrl = finalUrl;
+    if (cookies != null) result.cookies.addAll(cookies);
+    if (earlyCookies != null) result.earlyCookies.addAll(earlyCookies);
+    if (headers != null) result.headers.addAll(headers);
+    if (alternativeHeaders != null)
+      result.alternativeHeaders.addAll(alternativeHeaders);
+    return result;
+  }
+
+  AuthBrowser._();
+
+  factory AuthBrowser.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory AuthBrowser.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AuthBrowser',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'),
+      createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..pPS(2, _omitFieldNames ? '' : 'callbackPrefixes')
+    ..aOS(3, _omitFieldNames ? '' : 'finalUrl')
+    ..pPS(4, _omitFieldNames ? '' : 'cookies')
+    ..pPS(5, _omitFieldNames ? '' : 'earlyCookies')
+    ..pPS(6, _omitFieldNames ? '' : 'headers')
+    ..pPS(7, _omitFieldNames ? '' : 'alternativeHeaders')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthBrowser clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthBrowser copyWith(void Function(AuthBrowser) updates) =>
+      super.copyWith((message) => updates(message as AuthBrowser))
+          as AuthBrowser;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static AuthBrowser create() => AuthBrowser._();
+  @$core.override
+  AuthBrowser createEmptyInstance() => create();
+  static $pb.PbList<AuthBrowser> createRepeated() => $pb.PbList<AuthBrowser>();
+  @$core.pragma('dart2js:noInline')
+  static AuthBrowser getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AuthBrowser>(create);
+  static AuthBrowser? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get callbackPrefixes => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $core.String get finalUrl => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set finalUrl($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFinalUrl() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFinalUrl() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get cookies => $_getList(3);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get earlyCookies => $_getList(4);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get headers => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $pb.PbList<$core.String> get alternativeHeaders => $_getList(6);
+}
+
+class AuthField extends $pb.GeneratedMessage {
+  factory AuthField({
+    $core.String? key,
+    $core.String? name,
+    $core.String? label,
+    $core.String? kind,
+    $core.String? value,
+    $core.Iterable<AuthChoice>? options,
+  }) {
+    final result = create();
+    if (key != null) result.key = key;
+    if (name != null) result.name = name;
+    if (label != null) result.label = label;
+    if (kind != null) result.kind = kind;
+    if (value != null) result.value = value;
+    if (options != null) result.options.addAll(options);
+    return result;
+  }
+
+  AuthField._();
+
+  factory AuthField.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory AuthField.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'AuthField',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'), createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'key')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOS(3, _omitFieldNames ? '' : 'label')
+    ..aOS(4, _omitFieldNames ? '' : 'kind')
+    ..aOS(5, _omitFieldNames ? '' : 'value')
+    ..pPM<AuthChoice>(6, _omitFieldNames ? '' : 'options', subBuilder: AuthChoice.create)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthField clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthField copyWith(void Function(AuthField) updates) =>
+      super.copyWith((message) => updates(message as AuthField)) as AuthField;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static AuthField create() => AuthField._();
+  @$core.override
+  AuthField createEmptyInstance() => create();
+  static $pb.PbList<AuthField> createRepeated() => $pb.PbList<AuthField>();
+  @$core.pragma('dart2js:noInline')
+  static AuthField getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AuthField>(create);
+  static AuthField? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get key => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set key($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get label => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set label($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLabel() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLabel() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get kind => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set kind($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasKind() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearKind() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get value => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set value($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasValue() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearValue() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<AuthChoice> get options => $_getList(5);
+}
+
+class AuthChoice extends $pb.GeneratedMessage {
+  factory AuthChoice({
+    $core.String? value,
+    $core.String? label,
+  }) {
+    final result = create();
+    if (value != null) result.value = value;
+    if (label != null) result.label = label;
+    return result;
+  }
+
+  AuthChoice._();
+
+  factory AuthChoice.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory AuthChoice.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'AuthChoice',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'), createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'value')
+    ..aOS(2, _omitFieldNames ? '' : 'label')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthChoice clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthChoice copyWith(void Function(AuthChoice) updates) =>
+      super.copyWith((message) => updates(message as AuthChoice)) as AuthChoice;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static AuthChoice create() => AuthChoice._();
+  @$core.override
+  AuthChoice createEmptyInstance() => create();
+  static $pb.PbList<AuthChoice> createRepeated() => $pb.PbList<AuthChoice>();
+  @$core.pragma('dart2js:noInline')
+  static AuthChoice getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AuthChoice>(create);
+  static AuthChoice? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get value => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set value($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasValue() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearValue() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get label => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set label($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLabel() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLabel() => $_clearField(2);
+}
+
+class AnswerAuthChallengeRequest extends $pb.GeneratedMessage {
+  factory AnswerAuthChallengeRequest({
+    $core.String? tag,
+    $core.String? id,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? values,
+    AuthBrowserResult? browser,
+  }) {
+    final result = create();
+    if (tag != null) result.tag = tag;
+    if (id != null) result.id = id;
+    if (values != null) result.values.addEntries(values);
+    if (browser != null) result.browser = browser;
+    return result;
+  }
+
+  AnswerAuthChallengeRequest._();
+
+  factory AnswerAuthChallengeRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory AnswerAuthChallengeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'AnswerAuthChallengeRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'), createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'tag')
+    ..aOS(2, _omitFieldNames ? '' : 'id')
+    ..m<$core.String, $core.String>(3, _omitFieldNames ? '' : 'values',
+        entryClassName: 'AnswerAuthChallengeRequest.ValuesEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('hcore'))
+    ..aOM<AuthBrowserResult>(4, _omitFieldNames ? '' : 'browser',
+        subBuilder: AuthBrowserResult.create)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AnswerAuthChallengeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AnswerAuthChallengeRequest copyWith(void Function(AnswerAuthChallengeRequest) updates) =>
+      super.copyWith((message) => updates(message as AnswerAuthChallengeRequest)) as AnswerAuthChallengeRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static AnswerAuthChallengeRequest create() => AnswerAuthChallengeRequest._();
+  @$core.override
+  AnswerAuthChallengeRequest createEmptyInstance() => create();
+  static $pb.PbList<AnswerAuthChallengeRequest> createRepeated() => $pb.PbList<AnswerAuthChallengeRequest>();
+  @$core.pragma('dart2js:noInline')
+  static AnswerAuthChallengeRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AnswerAuthChallengeRequest>(create);
+  static AnswerAuthChallengeRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get tag => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set tag($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTag() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTag() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get id => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set id($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbMap<$core.String, $core.String> get values => $_getMap(2);
+
+  @$pb.TagNumber(4)
+  AuthBrowserResult get browser => $_getN(3);
+  @$pb.TagNumber(4)
+  set browser(AuthBrowserResult value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBrowser() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBrowser() => $_clearField(4);
+  @$pb.TagNumber(4)
+  AuthBrowserResult ensureBrowser() => $_ensure(3);
+}
+
+class AuthBrowserResult extends $pb.GeneratedMessage {
+  factory AuthBrowserResult({
+    $core.String? finalUrl,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? cookies,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? headers,
+  }) {
+    final result = create();
+    if (finalUrl != null) result.finalUrl = finalUrl;
+    if (cookies != null) result.cookies.addEntries(cookies);
+    if (headers != null) result.headers.addEntries(headers);
+    return result;
+  }
+
+  AuthBrowserResult._();
+
+  factory AuthBrowserResult.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory AuthBrowserResult.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AuthBrowserResult',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'),
+      createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'finalUrl')
+    ..m<$core.String, $core.String>(2, _omitFieldNames ? '' : 'cookies',
+        entryClassName: 'AuthBrowserResult.CookiesEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('hcore'))
+    ..m<$core.String, $core.String>(3, _omitFieldNames ? '' : 'headers',
+        entryClassName: 'AuthBrowserResult.HeadersEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('hcore'))
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthBrowserResult clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AuthBrowserResult copyWith(void Function(AuthBrowserResult) updates) =>
+      super.copyWith((message) => updates(message as AuthBrowserResult))
+          as AuthBrowserResult;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static AuthBrowserResult create() => AuthBrowserResult._();
+  @$core.override
+  AuthBrowserResult createEmptyInstance() => create();
+  static $pb.PbList<AuthBrowserResult> createRepeated() =>
+      $pb.PbList<AuthBrowserResult>();
+  @$core.pragma('dart2js:noInline')
+  static AuthBrowserResult getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AuthBrowserResult>(create);
+  static AuthBrowserResult? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get finalUrl => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set finalUrl($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFinalUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFinalUrl() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbMap<$core.String, $core.String> get cookies => $_getMap(1);
+
+  @$pb.TagNumber(3)
+  $pb.PbMap<$core.String, $core.String> get headers => $_getMap(2);
+}
+
+class SignInProxyRequest extends $pb.GeneratedMessage {
+  factory SignInProxyRequest({
+    $core.String? tag,
+    $core.String? id,
+  }) {
+    final result = create();
+    if (tag != null) result.tag = tag;
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  SignInProxyRequest._();
+
+  factory SignInProxyRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory SignInProxyRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignInProxyRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'),
+      createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'tag')
+    ..aOS(2, _omitFieldNames ? '' : 'id')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInProxyRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInProxyRequest copyWith(void Function(SignInProxyRequest) updates) =>
+      super.copyWith((message) => updates(message as SignInProxyRequest))
+          as SignInProxyRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SignInProxyRequest create() => SignInProxyRequest._();
+  @$core.override
+  SignInProxyRequest createEmptyInstance() => create();
+  static $pb.PbList<SignInProxyRequest> createRepeated() =>
+      $pb.PbList<SignInProxyRequest>();
+  @$core.pragma('dart2js:noInline')
+  static SignInProxyRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignInProxyRequest>(create);
+  static SignInProxyRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get tag => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set tag($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTag() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTag() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get id => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set id($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearId() => $_clearField(2);
+}
+
+class SignInProxyInfo extends $pb.GeneratedMessage {
+  factory SignInProxyInfo({
+    $core.int? port,
+  }) {
+    final result = create();
+    if (port != null) result.port = port;
+    return result;
+  }
+
+  SignInProxyInfo._();
+
+  factory SignInProxyInfo.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory SignInProxyInfo.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SignInProxyInfo',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'),
+      createEmptyInstance: create)
+    ..aI(1, _omitFieldNames ? '' : 'port')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInProxyInfo clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SignInProxyInfo copyWith(void Function(SignInProxyInfo) updates) =>
+      super.copyWith((message) => updates(message as SignInProxyInfo))
+          as SignInProxyInfo;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SignInProxyInfo create() => SignInProxyInfo._();
+  @$core.override
+  SignInProxyInfo createEmptyInstance() => create();
+  static $pb.PbList<SignInProxyInfo> createRepeated() =>
+      $pb.PbList<SignInProxyInfo>();
+  @$core.pragma('dart2js:noInline')
+  static SignInProxyInfo getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SignInProxyInfo>(create);
+  static SignInProxyInfo? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get port => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set port($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPort() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPort() => $_clearField(1);
 }
 
 /// ServerUpgrade is a compatibility path (hiddify-sing-box hiddify/sunset) that a proxy takes because
@@ -1281,6 +1966,7 @@ class OutboundGroup extends $pb.GeneratedMessage {
     $core.bool? isExpand,
     $core.Iterable<OutboundInfo>? items,
     $core.bool? keepTopPicking,
+    $core.Iterable<$core.String>? inUse,
   }) {
     final result = create();
     if (tag != null) result.tag = tag;
@@ -1290,6 +1976,7 @@ class OutboundGroup extends $pb.GeneratedMessage {
     if (isExpand != null) result.isExpand = isExpand;
     if (items != null) result.items.addAll(items);
     if (keepTopPicking != null) result.keepTopPicking = keepTopPicking;
+    if (inUse != null) result.inUse.addAll(inUse);
     return result;
   }
 
@@ -1310,6 +1997,7 @@ class OutboundGroup extends $pb.GeneratedMessage {
     ..aOB(5, _omitFieldNames ? '' : 'IsExpand', protoName: 'Is_expand')
     ..pPM<OutboundInfo>(6, _omitFieldNames ? '' : 'items', subBuilder: OutboundInfo.create)
     ..aOB(7, _omitFieldNames ? '' : 'keepTopPicking')
+    ..pPS(8, _omitFieldNames ? '' : 'inUse')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1386,16 +2074,21 @@ class OutboundGroup extends $pb.GeneratedMessage {
   $core.bool hasKeepTopPicking() => $_has(6);
   @$pb.TagNumber(7)
   void clearKeepTopPicking() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $pb.PbList<$core.String> get inUse => $_getList(7);
 }
 
 class OutboundGroupList extends $pb.GeneratedMessage {
   factory OutboundGroupList({
     $core.Iterable<OutboundGroup>? items,
     OutboundInfo? chainHop,
+    $core.Iterable<OutboundInfo>? detours,
   }) {
     final result = create();
     if (items != null) result.items.addAll(items);
     if (chainHop != null) result.chainHop = chainHop;
+    if (detours != null) result.detours.addAll(detours);
     return result;
   }
 
@@ -1412,6 +2105,7 @@ class OutboundGroupList extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'), createEmptyInstance: create)
     ..pPM<OutboundGroup>(1, _omitFieldNames ? '' : 'items', subBuilder: OutboundGroup.create)
     ..aOM<OutboundInfo>(2, _omitFieldNames ? '' : 'chainHop', subBuilder: OutboundInfo.create)
+    ..pPM<OutboundInfo>(3, _omitFieldNames ? '' : 'detours', subBuilder: OutboundInfo.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1446,6 +2140,9 @@ class OutboundGroupList extends $pb.GeneratedMessage {
   void clearChainHop() => $_clearField(2);
   @$pb.TagNumber(2)
   OutboundInfo ensureChainHop() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<OutboundInfo> get detours => $_getList(2);
 }
 
 class WarpAccount extends $pb.GeneratedMessage {
@@ -1888,6 +2585,9 @@ class ParseResponse extends $pb.GeneratedMessage {
     Protection? protection,
     $core.bool? hasPassword,
     $core.bool? needPassword,
+    $core.int? skippedLinks,
+    $core.String? skippedReason,
+    $core.Iterable<SkippedLink>? skipped,
   }) {
     final result = create();
     if (responseCode != null) result.responseCode = responseCode;
@@ -1896,6 +2596,9 @@ class ParseResponse extends $pb.GeneratedMessage {
     if (protection != null) result.protection = protection;
     if (hasPassword != null) result.hasPassword = hasPassword;
     if (needPassword != null) result.needPassword = needPassword;
+    if (skippedLinks != null) result.skippedLinks = skippedLinks;
+    if (skippedReason != null) result.skippedReason = skippedReason;
+    if (skipped != null) result.skipped.addAll(skipped);
     return result;
   }
 
@@ -1915,6 +2618,9 @@ class ParseResponse extends $pb.GeneratedMessage {
     ..aE<Protection>(4, _omitFieldNames ? '' : 'protection', enumValues: Protection.values)
     ..aOB(5, _omitFieldNames ? '' : 'hasPassword')
     ..aOB(6, _omitFieldNames ? '' : 'needPassword')
+    ..aI(7, _omitFieldNames ? '' : 'skippedLinks')
+    ..aOS(8, _omitFieldNames ? '' : 'skippedReason')
+    ..pPM<SkippedLink>(9, _omitFieldNames ? '' : 'skipped', subBuilder: SkippedLink.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1991,6 +2697,108 @@ class ParseResponse extends $pb.GeneratedMessage {
   $core.bool hasNeedPassword() => $_has(5);
   @$pb.TagNumber(6)
   void clearNeedPassword() => $_clearField(6);
+
+  /// how many links of the content could not be read and are not in the config, and why the first of
+  /// them; the reason holds no part of the link
+  @$pb.TagNumber(7)
+  $core.int get skippedLinks => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set skippedLinks($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasSkippedLinks() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearSkippedLinks() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get skippedReason => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set skippedReason($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSkippedReason() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSkippedReason() => $_clearField(8);
+
+  /// each of those links; the first 200 when there are more
+  @$pb.TagNumber(9)
+  $pb.PbList<SkippedLink> get skipped => $_getList(8);
+}
+
+/// A link that could not be read. It holds no part of the link but its name.
+class SkippedLink extends $pb.GeneratedMessage {
+  factory SkippedLink({
+    $core.int? number,
+    $core.String? reason,
+    $core.String? name,
+  }) {
+    final result = create();
+    if (number != null) result.number = number;
+    if (reason != null) result.reason = reason;
+    if (name != null) result.name = name;
+    return result;
+  }
+
+  SkippedLink._();
+
+  factory SkippedLink.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory SkippedLink.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SkippedLink',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'), createEmptyInstance: create)
+    ..aI(1, _omitFieldNames ? '' : 'number')
+    ..aOS(2, _omitFieldNames ? '' : 'reason')
+    ..aOS(3, _omitFieldNames ? '' : 'name')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkippedLink clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkippedLink copyWith(void Function(SkippedLink) updates) =>
+      super.copyWith((message) => updates(message as SkippedLink)) as SkippedLink;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SkippedLink create() => SkippedLink._();
+  @$core.override
+  SkippedLink createEmptyInstance() => create();
+  static $pb.PbList<SkippedLink> createRepeated() => $pb.PbList<SkippedLink>();
+  @$core.pragma('dart2js:noInline')
+  static SkippedLink getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SkippedLink>(create);
+  static SkippedLink? _defaultInstance;
+
+  /// its place among the configs of the content, from 1; comments and blank lines are not counted;
+  /// 0 when it is not known (an Xray outbound, a Clash relay group)
+  @$pb.TagNumber(1)
+  $core.int get number => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set number($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNumber() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNumber() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get reason => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set reason($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReason() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReason() => $_clearField(2);
+
+  /// the name the link has, for the user and not for a log; empty when it has none
+  @$pb.TagNumber(3)
+  $core.String get name => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set name($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearName() => $_clearField(3);
 }
 
 class EncodifyEncodeRequest extends $pb.GeneratedMessage {
@@ -2998,10 +3806,12 @@ class SpeedTestRequest extends $pb.GeneratedMessage {
   factory SpeedTestRequest({
     $core.String? tag,
     $fixnum.Int64? size,
+    $core.int? parallel,
   }) {
     final result = create();
     if (tag != null) result.tag = tag;
     if (size != null) result.size = size;
+    if (parallel != null) result.parallel = parallel;
     return result;
   }
 
@@ -3018,6 +3828,7 @@ class SpeedTestRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'), createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'tag')
     ..aInt64(2, _omitFieldNames ? '' : 'size')
+    ..aI(3, _omitFieldNames ? '' : 'parallel')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3056,6 +3867,15 @@ class SpeedTestRequest extends $pb.GeneratedMessage {
   $core.bool hasSize() => $_has(1);
   @$pb.TagNumber(2)
   void clearSize() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get parallel => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set parallel($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasParallel() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearParallel() => $_clearField(3);
 }
 
 class GenerateWarpConfigRequest extends $pb.GeneratedMessage {
@@ -4319,6 +5139,7 @@ class FetchUrlRequest extends $pb.GeneratedMessage {
     $core.String? githubProxy,
     $core.String? proxy,
     $core.bool? vpn,
+    $core.Iterable<$core.String>? otherUserAgents,
   }) {
     final result = create();
     if (url != null) result.url = url;
@@ -4328,6 +5149,7 @@ class FetchUrlRequest extends $pb.GeneratedMessage {
     if (githubProxy != null) result.githubProxy = githubProxy;
     if (proxy != null) result.proxy = proxy;
     if (vpn != null) result.vpn = vpn;
+    if (otherUserAgents != null) result.otherUserAgents.addAll(otherUserAgents);
     return result;
   }
 
@@ -4348,6 +5170,7 @@ class FetchUrlRequest extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'githubProxy')
     ..aOS(6, _omitFieldNames ? '' : 'proxy')
     ..aOB(7, _omitFieldNames ? '' : 'vpn')
+    ..pPS(8, _omitFieldNames ? '' : 'otherUserAgents')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4441,6 +5264,12 @@ class FetchUrlRequest extends $pb.GeneratedMessage {
   $core.bool hasVpn() => $_has(6);
   @$pb.TagNumber(7)
   void clearVpn() => $_clearField(7);
+
+  /// For a subscription: other clients to ask as when the answer to user_agent has fewer than 3
+  /// usable proxies, none, or is refused (4xx, but 401, 407 and 429). The answer with the most usable
+  /// proxies is returned, that of user_agent on a tie. Empty to ask as user_agent only.
+  @$pb.TagNumber(8)
+  $pb.PbList<$core.String> get otherUserAgents => $_getList(7);
 }
 
 class HttpHeader extends $pb.GeneratedMessage {
@@ -4802,6 +5631,7 @@ class ServiceCheckStep extends $pb.GeneratedMessage {
     $core.String? server,
     $core.Iterable<$core.String>? found,
     $core.String? excerpt,
+    $core.String? method,
   }) {
     final result = create();
     if (url != null) result.url = url;
@@ -4815,6 +5645,7 @@ class ServiceCheckStep extends $pb.GeneratedMessage {
     if (server != null) result.server = server;
     if (found != null) result.found.addAll(found);
     if (excerpt != null) result.excerpt = excerpt;
+    if (method != null) result.method = method;
     return result;
   }
 
@@ -4840,6 +5671,7 @@ class ServiceCheckStep extends $pb.GeneratedMessage {
     ..aOS(9, _omitFieldNames ? '' : 'server')
     ..pPS(10, _omitFieldNames ? '' : 'found')
     ..aOS(11, _omitFieldNames ? '' : 'excerpt')
+    ..aOS(12, _omitFieldNames ? '' : 'method')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4947,6 +5779,15 @@ class ServiceCheckStep extends $pb.GeneratedMessage {
   $core.bool hasExcerpt() => $_has(10);
   @$pb.TagNumber(11)
   void clearExcerpt() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.String get method => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set method($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasMethod() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearMethod() => $_clearField(12);
 }
 
 class ServiceCheckReport extends $pb.GeneratedMessage {
@@ -6134,6 +6975,142 @@ class CloseConnectionRequest extends $pb.GeneratedMessage {
   void clearAll() => $_clearField(2);
 }
 
+class TagInProfileRequest extends $pb.GeneratedMessage {
+  factory TagInProfileRequest({
+    $core.String? tag,
+    $core.String? configContent,
+  }) {
+    final result = create();
+    if (tag != null) result.tag = tag;
+    if (configContent != null) result.configContent = configContent;
+    return result;
+  }
+
+  TagInProfileRequest._();
+
+  factory TagInProfileRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory TagInProfileRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TagInProfileRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'),
+      createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'tag')
+    ..aOS(2, _omitFieldNames ? '' : 'configContent')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TagInProfileRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TagInProfileRequest copyWith(void Function(TagInProfileRequest) updates) =>
+      super.copyWith((message) => updates(message as TagInProfileRequest))
+          as TagInProfileRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static TagInProfileRequest create() => TagInProfileRequest._();
+  @$core.override
+  TagInProfileRequest createEmptyInstance() => create();
+  static $pb.PbList<TagInProfileRequest> createRepeated() =>
+      $pb.PbList<TagInProfileRequest>();
+  @$core.pragma('dart2js:noInline')
+  static TagInProfileRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TagInProfileRequest>(create);
+  static TagInProfileRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get tag => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set tag($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTag() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTag() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get configContent => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set configContent($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasConfigContent() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearConfigContent() => $_clearField(2);
+}
+
+class TagInProfileResponse extends $pb.GeneratedMessage {
+  factory TagInProfileResponse({
+    $core.String? tag,
+    $core.String? error,
+  }) {
+    final result = create();
+    if (tag != null) result.tag = tag;
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  TagInProfileResponse._();
+
+  factory TagInProfileResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory TagInProfileResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TagInProfileResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'),
+      createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'tag')
+    ..aOS(2, _omitFieldNames ? '' : 'error')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TagInProfileResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TagInProfileResponse copyWith(void Function(TagInProfileResponse) updates) =>
+      super.copyWith((message) => updates(message as TagInProfileResponse))
+          as TagInProfileResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static TagInProfileResponse create() => TagInProfileResponse._();
+  @$core.override
+  TagInProfileResponse createEmptyInstance() => create();
+  static $pb.PbList<TagInProfileResponse> createRepeated() =>
+      $pb.PbList<TagInProfileResponse>();
+  @$core.pragma('dart2js:noInline')
+  static TagInProfileResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<TagInProfileResponse>(create);
+  static TagInProfileResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get tag => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set tag($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTag() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTag() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get error => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set error($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasError() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearError() => $_clearField(2);
+}
+
 /// Where a connection to a domain or an address would go, without opening it.
 class RouteTestRequest extends $pb.GeneratedMessage {
   factory RouteTestRequest({
@@ -6141,12 +7118,18 @@ class RouteTestRequest extends $pb.GeneratedMessage {
     $core.int? port,
     $core.String? network,
     $core.String? process,
+    $core.String? address,
+    $core.String? configPath,
+    $core.String? hiddifySettingsJson,
   }) {
     final result = create();
     if (target != null) result.target = target;
     if (port != null) result.port = port;
     if (network != null) result.network = network;
     if (process != null) result.process = process;
+    if (address != null) result.address = address;
+    if (configPath != null) result.configPath = configPath;
+    if (hiddifySettingsJson != null) result.hiddifySettingsJson = hiddifySettingsJson;
     return result;
   }
 
@@ -6165,6 +7148,9 @@ class RouteTestRequest extends $pb.GeneratedMessage {
     ..aI(2, _omitFieldNames ? '' : 'port', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'network')
     ..aOS(4, _omitFieldNames ? '' : 'process')
+    ..aOS(5, _omitFieldNames ? '' : 'address')
+    ..aOS(6, _omitFieldNames ? '' : 'configPath')
+    ..aOS(7, _omitFieldNames ? '' : 'hiddifySettingsJson')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6223,6 +7209,39 @@ class RouteTestRequest extends $pb.GeneratedMessage {
   $core.bool hasProcess() => $_has(3);
   @$pb.TagNumber(4)
   void clearProcess() => $_clearField(4);
+
+  /// the IP address the program connects to: with a domain target it is used instead of asking DNS,
+  /// with an empty target it is what is tested; none when empty
+  @$pb.TagNumber(5)
+  $core.String get address => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set address($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAddress() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAddress() => $_clearField(5);
+
+  /// while the core is not running, the route is tested on the config of this profile, as a start would
+  /// build it, with nothing opened and no DNS asked; without it, such a test fails
+  @$pb.TagNumber(6)
+  $core.String get configPath => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set configPath($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasConfigPath() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearConfigPath() => $_clearField(6);
+
+  /// with config_path: the settings to build it with, as ChangeHiddifySettings takes them; they are not
+  /// kept. The current ones when empty
+  @$pb.TagNumber(7)
+  $core.String get hiddifySettingsJson => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set hiddifySettingsJson($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasHiddifySettingsJson() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearHiddifySettingsJson() => $_clearField(7);
 }
 
 class RouteTestDnsRule extends $pb.GeneratedMessage {
@@ -6380,6 +7399,8 @@ class RouteTestResponse extends $pb.GeneratedMessage {
     $core.String? outbound,
     $core.Iterable<$core.String>? chain,
     $core.String? error,
+    $core.bool? offline,
+    $core.Iterable<$core.String>? missingRuleSets,
   }) {
     final result = create();
     if (domain != null) result.domain = domain;
@@ -6395,6 +7416,8 @@ class RouteTestResponse extends $pb.GeneratedMessage {
     if (outbound != null) result.outbound = outbound;
     if (chain != null) result.chain.addAll(chain);
     if (error != null) result.error = error;
+    if (offline != null) result.offline = offline;
+    if (missingRuleSets != null) result.missingRuleSets.addAll(missingRuleSets);
     return result;
   }
 
@@ -6422,6 +7445,8 @@ class RouteTestResponse extends $pb.GeneratedMessage {
     ..aOS(11, _omitFieldNames ? '' : 'outbound')
     ..pPS(12, _omitFieldNames ? '' : 'chain')
     ..aOS(13, _omitFieldNames ? '' : 'error')
+    ..aOB(14, _omitFieldNames ? '' : 'offline')
+    ..pPS(15, _omitFieldNames ? '' : 'missingRuleSets')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6535,6 +7560,21 @@ class RouteTestResponse extends $pb.GeneratedMessage {
   $core.bool hasError() => $_has(12);
   @$pb.TagNumber(13)
   void clearError() => $_clearField(13);
+
+  /// tested on the config of config_path, with the core not running: DNS was not asked, so a domain with
+  /// no address given meets no rule by IP address
+  @$pb.TagNumber(14)
+  $core.bool get offline => $_getBF(13);
+  @$pb.TagNumber(14)
+  set offline($core.bool value) => $_setBool(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasOffline() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearOffline() => $_clearField(14);
+
+  /// offline: the rule sets the route rules use that could not be downloaded; they matched nothing
+  @$pb.TagNumber(15)
+  $pb.PbList<$core.String> get missingRuleSets => $_getList(14);
 }
 
 /// A command for the running app, from the command line (HiddifyCli app <command> [args]).
@@ -6932,6 +7972,85 @@ class DownloadFileProgress extends $pb.GeneratedMessage {
   $core.bool hasVia() => $_has(6);
   @$pb.TagNumber(7)
   void clearVia() => $_clearField(7);
+}
+
+/// TransferCheck is a result of the automatic transfer check: a small upload, download or both through
+/// the fastest proxies after the periodic URL tests. It is not a speed test: time_ms includes connecting.
+class TransferCheck extends $pb.GeneratedMessage {
+  factory TransferCheck({
+    $core.bool? passed,
+    $core.int? timeMs,
+    $fixnum.Int64? at,
+  }) {
+    final result = create();
+    if (passed != null) result.passed = passed;
+    if (timeMs != null) result.timeMs = timeMs;
+    if (at != null) result.at = at;
+    return result;
+  }
+
+  TransferCheck._();
+
+  factory TransferCheck.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory TransferCheck.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'TransferCheck',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'),
+ createEmptyInstance: create)
+    ..aOB(1, _omitFieldNames ? '' : 'passed')
+    ..aI(2, _omitFieldNames ? '' : 'timeMs')
+    ..aInt64(3, _omitFieldNames ? '' : 'at')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TransferCheck clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TransferCheck copyWith(void Function(TransferCheck) updates) =>
+      super.copyWith((message) => updates(message as TransferCheck)) as TransferCheck;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static TransferCheck create() => TransferCheck._();
+  @$core.override
+  TransferCheck createEmptyInstance() => create();
+  static $pb.PbList<TransferCheck> createRepeated() => $pb.PbList<TransferCheck>();
+  @$core.pragma('dart2js:noInline')
+  static TransferCheck getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TransferCheck>(create);
+  static TransferCheck? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get passed => $_getBF(0);
+  @$pb.TagNumber(1)
+  set passed($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPassed() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPassed() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get timeMs => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set timeMs($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTimeMs() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTimeMs() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get at => $_getI64(2);
+  @$pb.TagNumber(3)
+  set at($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAt() => $_clearField(3);
 }
 
 const $core.bool _omitFieldNames = $core.bool.fromEnvironment('protobuf.omit_field_names');

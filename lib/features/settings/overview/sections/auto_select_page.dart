@@ -6,7 +6,6 @@ import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/features/settings/widget/preference_tile.dart';
 import 'package:hiddify/singbox/model/singbox_config_enum.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:humanizer/humanizer.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Auto select: the goal the server is picked for, and how often the servers are tested, on one
@@ -75,6 +74,7 @@ class _RealSpeedTest extends ConsumerWidget {
     final a = t.pages.settings.autoSelect;
     final theme = Theme.of(context);
     final enabled = ref.watch(ConfigOptions.realSpeedTest);
+    final goal = ref.watch(ConfigOptions.defaultProxy);
     final upload = ref.watch(ConfigOptions.realSpeedTestUploadBytes);
     final download = ref.watch(ConfigOptions.realSpeedTestDownloadBytes);
     String present(int bytes) => bytes == 0 ? a.realSpeedTestNone : a.realSpeedTestKb(size: bytes >> 10);
@@ -126,6 +126,12 @@ class _RealSpeedTest extends ConsumerWidget {
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
             ),
           ),
+        // where to see that the check ran: the "Highest speed" goal runs it whatever the switch says
+        if (goal == DefaultProxy.speed || (enabled && (upload > 0 || download > 0)))
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text(a.realSpeedTestMark, style: theme.textTheme.bodySmall),
+          ),
       ],
     );
   }
@@ -157,7 +163,7 @@ class _CheckIntervalTile extends ConsumerWidget {
     final a = t.pages.settings.autoSelect;
     final interval = ref.watch(ConfigOptions.checkInterval);
     final mode = ref.watch(ConfigOptions.defaultProxy);
-    String present(Duration value) => value.toApproximateTime(isRelativeToNow: false);
+    String present(Duration value) => a.checkIntervalMinutes(n: value.inMinutes);
     final isDefault = interval == mode.defaultCheckInterval;
     return ListTile(
       title: Text(a.checkInterval),

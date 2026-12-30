@@ -3,7 +3,6 @@ import 'package:gap/gap.dart';
 import 'package:grpc/grpc.dart' show GrpcError;
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
-import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/connections/notifier/connections_notifier.dart';
 import 'package:hiddify/features/connections/widget/route_test_card.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
@@ -13,10 +12,17 @@ import 'package:hiddify/utils/platform_utils.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The totals with their arrows, left to right in every language: in a right-to-left text each arrow stood
+/// next to the other's number.
+String trafficTotals(int upload, int download) => '\u2066↑ ${upload.size()}  ↓ ${download.size()}\u2069';
+
 /// The connections the core carries now, with the rule and the proxies each went through and its
 /// traffic, and a route test: where a site would go, without opening it.
 class ConnectionsPage extends HookConsumerWidget {
-  const ConnectionsPage({super.key});
+  const ConnectionsPage({super.key, this.openRouteTest = false});
+
+  /// Whether the page opens with the fields of the route test.
+  final bool openRouteTest;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,19 +30,23 @@ class ConnectionsPage extends HookConsumerWidget {
     final c = t.pages.connections;
     final connections = ref.watch(connectionsNotifierProvider);
     final filter = useState('');
-    // the site the route test shows: what the box held when the test was asked for
-    final tested = useState('');
-    final running = ref.watch(serviceRunningProvider);
     final routeTest = ref.watch(routeTestNotifierProvider);
     final list = connections.value;
     final shown = list?.connections.where((connection) => connectionMatches(connection, filter.value)).toList();
     final query = filter.value.trim();
 
-    // one box both searches the connections and names a site to test the route of
+    useEffect(() {
+      // a provider cannot change while the widgets build
+      if (openRouteTest) Future.microtask(() => context.mounted ? ref.read(routeTestNotifierProvider.notifier).open() : null);
+      return null;
+    }, const []);
+
+    // one box both searches the connections and names a site to test the route of; with no site, the
+    // test opens to fill in
     void testRoute() {
-      if (!running || query.isEmpty || (routeTest?.isLoading ?? false)) return;
-      tested.value = query;
-      ref.read(routeTestNotifierProvider.notifier).test(query);
+      if (routeTest?.result?.isLoading ?? false) return;
+      final notifier = ref.read(routeTestNotifierProvider.notifier);
+      query.isEmpty ? notifier.open() : notifier.testSite(query);
     }
 
     Future<void> close(String? id) async {
@@ -76,21 +86,20 @@ class ConnectionsPage extends HookConsumerWidget {
                     decoration: InputDecoration(
                       prefixIcon: const Icon(Icons.search_rounded),
                       hintText: c.filter,
+                      hintMaxLines: 2,
                       border: const OutlineInputBorder(),
-                      suffixIcon: running && query.isNotEmpty
-                          ? IconButton(
-                              tooltip: c.testRoute,
-                              icon: const Icon(Icons.alt_route_rounded),
-                              onPressed: testRoute,
-                            )
-                          : null,
+                      suffixIcon: IconButton(
+                        tooltip: c.testRoute,
+                        icon: const Icon(Icons.alt_route_rounded),
+                        onPressed: testRoute,
+                      ),
                     ),
                     onChanged: (value) => filter.value = value,
                     onSubmitted: (_) => testRoute(),
                   ),
                 ),
               ),
-              if (running && query.isNotEmpty && list != null && shown!.isEmpty && routeTest == null)
+              if (query.isNotEmpty && list != null && shown!.isEmpty && routeTest?.result == null)
                 SliverPadding(
                   padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 4),
                   sliver: SliverToBoxAdapter(
@@ -107,10 +116,10 @@ class ConnectionsPage extends HookConsumerWidget {
                     ),
                   ),
                 ),
-              if (running && routeTest != null)
-                SliverPadding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
-                  sliver: SliverToBoxAdapter(child: RouteTestCard(query: tested.value)),
+              if (routeTest != null)
+                const SliverPadding(
+                  padding: EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
+                  sliver: SliverToBoxAdapter(child: RouteTestCard()),
                 ),
               // iOS cannot tell which app opened a connection
               if (!PlatformUtils.isIOS)
@@ -142,7 +151,7 @@ class ConnectionsPage extends HookConsumerWidget {
                     padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 4),
                     sliver: SliverToBoxAdapter(
                       child: Text(
-                        "${c.count(n: shown!.length)}  ·  ↑ ${list.uploadTotal.toInt().size()}  ↓ ${list.downloadTotal.toInt().size()}",
+                        "${c.count(n: shown!.length)}  ·  ${trafficTotals(list.uploadTotal.toInt(), list.downloadTotal.toInt())}",
                         style: Theme.of(context).textTheme.labelLarge,
                       ),
                     ),
@@ -161,7 +170,7 @@ class ConnectionsPage extends HookConsumerWidget {
                     ),
                 ],
               },
-              const SliverGap(32),
+              SliverGap(32 + MediaQuery.paddingOf(context).bottom),
             ],
           ),
         ),

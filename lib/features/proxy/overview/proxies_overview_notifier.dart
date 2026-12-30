@@ -8,11 +8,13 @@ import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/core/preferences/preferences_provider.dart';
 import 'package:hiddify/core/utils/preferences_utils.dart';
+import 'package:hiddify/features/chain/model/chain_enum.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/proxy/data/proxy_data_providers.dart';
 import 'package:hiddify/features/proxy/model/proxy_entity.dart';
 import 'package:hiddify/features/proxy/widget/upload_speed.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
+import 'package:hiddify/hiddifycore/generated/google/protobuf/timestamp.pb.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hiddify/hiddifycore/init_signal.dart';
 import 'package:hiddify/singbox/model/singbox_config_enum.dart';
@@ -68,7 +70,7 @@ class ProxiesSortNotifier extends _$ProxiesSortNotifier with AppLogger {
 
 /// What the proxies page leaves out of its list: when asked, the configs the core could not read.
 /// The rest of the filter (the ping limit, the protocols, REALITY only, the insecure ones) is the
-/// profile's, in keep top: the core runs only the proxies that fit it (KeepTopNotifier.setFilter).
+/// profile's, in keep top: the core runs only the proxies that fit it (KeepTopDialog).
 class ProxiesFilter {
   const ProxiesFilter({this.hideInvalid = false});
 
@@ -186,7 +188,8 @@ class ProxiesOverviewNotifier extends _$ProxiesOverviewNotifier with AppLogger {
         // out left AsyncLoading forever when gRPC never delivered a good event.
         .map(
           (event) => event.fold((err) {
-            loggy.warning("error receiving proxies", err);
+            // the repository has logged it, at the level it deserves
+            loggy.debug("error receiving proxies", err);
             return null;
           }, (groups) => _shown(groups)),
         )
@@ -222,6 +225,25 @@ class ProxiesOverviewNotifier extends _$ProxiesOverviewNotifier with AppLogger {
   /// The main group of the last list, with every proxy of the profile, whichever group the page
   /// shows: what keep top reads to know what the core runs. Null while there is no list.
   OutboundGroup? get mainGroup => state.value == null ? null : groups.firstOrNull ?? state.value;
+
+  /// The proxies the core runs of the main profile, or of the one [hop] takes its proxies from, by the
+  /// tag each has in that profile; none while there is no list.
+  Map<String, OutboundInfo> running(ChainType? hop) {
+    if (hop == null) {
+      return {
+        for (final e in mainGroup?.items ?? const <OutboundInfo>[])
+          if (!e.isGroup) e.tag: e,
+      };
+    }
+    final group = state.value == null ? null : groups.where((g) => chainProfileGroupHop(g.tag) == hop).firstOrNull;
+    return {
+      for (final e in group?.items ?? const <OutboundInfo>[])
+        if (chainProfileMemberOf(e.tag)?.tag case final tag?) tag: e,
+    };
+  }
+
+  /// The proxies in use behind the automatic mode selected in [shown] ([proxiesInUse]).
+  Set<String> inUse(OutboundGroup shown) => proxiesInUse(shown, _last?.items ?? const []);
 
   /// The group of [list] the page shows, and the ones it can switch to ([groups]).
   OutboundGroup? _shown(OutboundGroupList list) {
@@ -432,11 +454,12 @@ class ProxiesOverviewNotifier extends _$ProxiesOverviewNotifier with AppLogger {
   }
 
   /// Tests the upload speed of [tag], a proxy, or each proxy of a group, sending the megabytes the
-  /// settings name through each.
-  Future<void> uploadTest(String tag) async {
+  /// settings name through each. [parallel] are measured at once: alone unless a test of the list
+  /// says otherwise.
+  Future<void> uploadTest(String tag, {int parallel = 1}) async {
     final bytes = uploadTestBytes(ref);
     await ref.read(hapticServiceProvider.notifier).lightImpact();
-    await ref.read(proxyRepositoryProvider).uploadTest(tag, bytes).getOrElse((err) {
+    await ref.read(proxyRepositoryProvider).uploadTest(tag, bytes, parallel: parallel).getOrElse((err) {
       loggy.warning("error testing upload", err);
       final t = ref.read(translationsProvider).requireValue;
       ref.read(inAppNotificationControllerProvider).showErrorToast(t.pages.proxies.upload.failed);
@@ -446,10 +469,10 @@ class ProxiesOverviewNotifier extends _$ProxiesOverviewNotifier with AppLogger {
 
   /// Tests the download speed of [tag], a proxy, or each proxy of a group, receiving the megabytes
   /// the settings name through each.
-  Future<void> downloadTest(String tag) async {
+  Future<void> downloadTest(String tag, {int parallel = 1}) async {
     final bytes = uploadTestBytes(ref);
     await ref.read(hapticServiceProvider.notifier).lightImpact();
-    await ref.read(proxyRepositoryProvider).downloadTest(tag, bytes).getOrElse((err) {
+    await ref.read(proxyRepositoryProvider).downloadTest(tag, bytes, parallel: parallel).getOrElse((err) {
       loggy.warning("error testing download", err);
       final t = ref.read(translationsProvider).requireValue;
       ref.read(inAppNotificationControllerProvider).showErrorToast(t.pages.proxies.upload.failed);
@@ -481,26 +504,38 @@ class ProxiesOverviewNotifier extends _$ProxiesOverviewNotifier with AppLogger {
 
   /// Tests the speed of [tag], a proxy, or each proxy of a group, as the speed test is set:
   /// download, upload, or both; the core tests one proxy's two in turn, never at once.
+  /// It is one of a test of many: as many are measured at once as the settings say.
   Future<void> speedTest(String tag) async {
+    final parallel = ref.read(ConfigOptions.speedTestParallel).clamp(1, 10);
     switch (ref.read(ConfigOptions.speedTestDirection)) {
       case SpeedTestDirection.download:
-        await downloadTest(tag);
+        await downloadTest(tag, parallel: parallel);
       case SpeedTestDirection.upload:
-        await uploadTest(tag);
+        await uploadTest(tag, parallel: parallel);
       case SpeedTestDirection.both:
-        await downloadTest(tag);
-        await uploadTest(tag);
+        await downloadTest(tag, parallel: parallel);
+        await uploadTest(tag, parallel: parallel);
     }
   }
 
   /// Tests the speed of the proxies in the list as the speed test is set: all of them, or the
-  /// fastest by their ping up to its limit, one after the other.
-  Future<void> speedTestAll() async {
+  /// fastest by their ping up to its limit, one after the other. [untestedOnly] leaves out those
+  /// that have a result or wait for one, so each such test goes on with the next fastest.
+  Future<void> speedTestAll({bool untestedOnly = false}) async {
     final group = state.value;
     if (group == null) return;
     // the ones keep top left at rest are not tested: a test would load each of them
     final proxies = group.items.where((e) => !e.isGroup && !e.resting).toList();
     final limit = ref.read(ConfigOptions.uploadTestLimit);
+    if (untestedOnly) {
+      final untested = withoutSpeed(proxies, ref.read(ConfigOptions.speedTestDirection));
+      // once those that answered a ping are done, the others: it goes on until none is left
+      final tags = {...fastestProxies(untested, untested.length), for (final e in untested) e.tag};
+      for (final tag in limit <= 0 ? tags : tags.take(limit)) {
+        await speedTest(tag);
+      }
+      return;
+    }
     if (limit <= 0 || proxies.length <= limit) return speedTest(group.tag);
     for (final tag in fastestProxies(proxies, limit)) {
       await speedTest(tag);
@@ -526,17 +561,19 @@ class ProxiesOverviewNotifier extends _$ProxiesOverviewNotifier with AppLogger {
   }
 
   /// Tests [groupTag]'s proxies, or only the one proxy when given a proxy's tag (a tap on its ping).
-  Future<void> urlTest(String groupTag) async {
+  /// Whether the core took the test, as for [urlTestProxies].
+  Future<bool> urlTest(String groupTag) async {
     loggy.debug("testing group: [$groupTag]");
     if (state case AsyncData()) {
       final tellFailed = _testFailedToast();
       await ref.read(hapticServiceProvider.notifier).lightImpact();
-      await ref.read(proxyRepositoryProvider).urlTest(groupTag).getOrElse((err) {
+      return ref.read(proxyRepositoryProvider).urlTest(groupTag).map((_) => true).getOrElse((err) {
         loggy.warning("error testing group", err);
         tellFailed();
-        return unit;
+        return false;
       }).run();
     }
+    return false;
   }
 
   // The tests run from taps that nothing awaits: a rethrown failure reached only the zone, which
@@ -549,6 +586,52 @@ class ProxiesOverviewNotifier extends _$ProxiesOverviewNotifier with AppLogger {
     return () => notifications.showErrorToast(t.pages.proxies.testFailed);
   }
 }
+
+/// How many of [items], rows of [shown], are proxies: its automatic modes are none. A routing rule's group has
+/// its own, "lowest §rule-1§", told by their shown name; in a chain hop's group every group is one, as the core
+/// takes no groups from the hop's profile.
+int proxiesListed(OutboundGroup shown, Iterable<OutboundInfo> items) {
+  final ofHop = isChainProfileGroupTag(shown.tag);
+  return items
+      .where((e) => !(e.isGroup && (ofHop || e.tagDisplay == lowestGroupTag || e.tagDisplay == balanceGroupTag)))
+      .length;
+}
+
+/// The proxies that carry the traffic of [shown], a group the page shows, when its selection is one
+/// of its automatic modes: the server "Fastest" is on, or the few "Auto" spreads the connections
+/// over. [groups] are all the groups the core sent, which say what each uses
+/// ([OutboundGroup.inUse]). Empty when the user picked a proxy, whose row is the selected one, and
+/// when the mode chooses among all its proxies for each connection.
+Set<String> proxiesInUse(OutboundGroup shown, List<OutboundGroup> groups) {
+  final byTag = {for (final group in groups) group.tag: group};
+  if (!byTag.containsKey(shown.selected)) return const {};
+  final proxies = <String>{};
+  final seen = <String>{};
+  void follow(String tag) {
+    if (!seen.add(tag)) return;
+    final group = byTag[tag];
+    if (group == null) {
+      proxies.add(tag);
+    } else {
+      group.inUse.forEach(follow);
+    }
+  }
+
+  follow(shown.selected);
+  return proxies;
+}
+
+/// When each proxy of [items] that a test of the group reaches was last tested. The groups have no
+/// test of their own, the ones keep top left at rest are not tested, nor are unreadable configs.
+Map<String, Timestamp> testTimes(List<OutboundInfo> items) => {
+  for (final e in items)
+    if (!e.isGroup && !e.resting && !e.isInvalid) e.tag: e.urlTestTime,
+};
+
+/// How many of the proxies [asked] to be tested, each with its last test then, have no newer result
+/// in [items]. One no longer listed is not waited for.
+int waitingForTest(Map<String, Timestamp> asked, List<OutboundInfo> items) =>
+    testTimes(items).entries.where((e) => asked[e.key] == e.value).length;
 
 /// Orders proxies by one speed, then by the other speed, then by ping: upload first when
 /// [uploadFirst], else download. For each speed, this run's results go first, the faster first, then
@@ -571,6 +654,22 @@ int compareBySpeeds(OutboundInfo a, OutboundInfo b, {required bool uploadFirst})
   final (x, y) = (a.urlTestDelay, b.urlTestDelay);
   if (answers(x) != answers(y)) return answers(x) ? -1 : 1;
   return answers(x) ? x.compareTo(y) : 0;
+}
+
+/// The [proxies] with no speed test result yet in [direction], of this run or an earlier one, and none
+/// on its way; a failed test is a result. For both directions, those that lack either.
+List<OutboundInfo> withoutSpeed(List<OutboundInfo> proxies, SpeedTestDirection direction) {
+  bool upload(OutboundInfo e) => e.uploadSpeed.toInt() == 0 && !e.uploadTesting && !e.uploadQueued;
+  bool download(OutboundInfo e) => e.downloadSpeed.toInt() == 0 && !e.downloadTesting && !e.downloadQueued;
+  return proxies
+      .where(
+        (e) => switch (direction) {
+          SpeedTestDirection.upload => upload(e),
+          SpeedTestDirection.download => download(e),
+          SpeedTestDirection.both => upload(e) || download(e),
+        },
+      )
+      .toList();
 }
 
 /// The tags of the [count] proxies with the lowest ping that answered. A proxy not tested in this

@@ -7,8 +7,8 @@ import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/profile/config_editor/model/config_document.dart';
+import 'package:hiddify/features/profile/config_editor/model/device_fields.dart';
 import 'package:hiddify/features/profile/data/profile_data_providers.dart';
-import 'package:hiddify/features/profile/data/profile_parser.dart';
 import 'package:hiddify/features/profile/data/profile_repository.dart';
 import 'package:hiddify/features/profile/details/profile_details_state.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
@@ -35,7 +35,7 @@ class ProfileDetailsNotifier extends _$ProfileDetailsNotifier with AppLogger {
       }
       return prof;
     });
-    _savedFilter = ProfileParser.filterOverride(prof.userOverride);
+    _savedOverride = prof.profileOverride();
     // The page opens at once with the profile; only the editor waits for the config.
     var disposed = false;
     ref.onDispose(() => disposed = true);
@@ -58,6 +58,8 @@ class ProfileDetailsNotifier extends _$ProfileDetailsNotifier with AppLogger {
 
   Future<EditableConfig> _loadConfig(String id) async {
     String content;
+    // read before the core does, which writes the profile again without them
+    final raw = (await _profilesRepo.getRawConfig(id).run()).getOrElse((_) => '');
     try {
       content = (await _profilesRepo.generateConfig(id).run()).match(
         (l) => throw Exception('Failed to generate config: $l'),
@@ -65,10 +67,17 @@ class ProfileDetailsNotifier extends _$ProfileDetailsNotifier with AppLogger {
       );
     } catch (e, st) {
       loggy.error('Error generating config for profile $id', e, st);
-      content = await _profilesRepo.getRawConfig(id).run().then((e) => e.getOrElse((f) => ""));
+      content = raw;
     }
     // decoding and encoding a large config takes long: off the UI thread
-    return Isolate.run(() => _editableConfig(content));
+    final (config, fields) = await Isolate.run(() => (_editableConfig(content), deviceFieldsOf(raw)));
+    if (fields.isNotEmpty && ref.mounted) {
+      final t = await ref.read(translationsProvider.future);
+      ref
+          .read(inAppNotificationControllerProvider)
+          .showInfoToast(t.pages.configEditor.deviceFields(fields: fields.join(', ')));
+    }
+    return config;
   }
 
   Future<T?> doAsync<T>(Future<T> Function() operation) async {
@@ -98,21 +107,29 @@ class ProfileDetailsNotifier extends _$ProfileDetailsNotifier with AppLogger {
     }
   }
 
-  /// The filter of the profile as last saved, to tell when a save changed it.
-  Map<String, dynamic> _savedFilter = const {};
+  /// What the profile makes the core do (keep top, its filter), as last saved, to tell when a save
+  /// changed it.
+  String _savedOverride = '';
 
-  /// Applies [profile]'s filter at once when it changed and the profile is the active one: the core
-  /// reads it each time it builds the config, which a save alone does not make it do.
-  Future<void> _applyFilter(ProfileEntity profile) async {
-    final filter = ProfileParser.filterOverride(profile.userOverride);
-    if (jsonEncode(filter) == jsonEncode(_savedFilter)) return;
-    _savedFilter = filter;
+  /// The config as last saved, null until a save.
+  String? _savedContent;
+
+  /// Applies what a save changed of [profile] at once when it is the active one, its proxies ([content])
+  /// or its keep top and filter: the core reads them each time it builds the config, which a save alone
+  /// does not make it do.
+  Future<void> _applySaved(ProfileEntity profile, String content) async {
+    final override = profile.profileOverride();
+    final before = _savedContent ?? (await _config).text;
+    if (override == _savedOverride && content == before) return;
+    _savedOverride = override;
+    _savedContent = content;
     final active = await ref.read(activeProfileProvider.future);
     if (active?.id == profile.id) await ref.read(connectionNotifierProvider.notifier).reconnect(profile);
   }
 
   Future<bool> save() async {
     bool success = false;
+    var content = '';
     if (state case AsyncData(:final value)) {
       if (value.loadingState case AsyncLoading()) return false;
 
@@ -121,6 +138,7 @@ class ProfileDetailsNotifier extends _$ProfileDetailsNotifier with AppLogger {
             final t = await ref.read(translationsProvider.future);
             // a rename saved before the config loaded waits for it, so the config is never lost
             final config = value.config.value ?? await _config;
+            content = config.text;
             return (await _profilesRepo.offlineUpdate(value.profile, config.text).run()).match(
               (l) async {
                 await ref
@@ -137,7 +155,7 @@ class ProfileDetailsNotifier extends _$ProfileDetailsNotifier with AppLogger {
             );
           }) ??
           false;
-      if (success) await _applyFilter(value.profile);
+      if (success) await _applySaved(value.profile, content);
     }
     return success;
   }

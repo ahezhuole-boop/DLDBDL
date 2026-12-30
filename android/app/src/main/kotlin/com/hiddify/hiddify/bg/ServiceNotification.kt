@@ -82,13 +82,19 @@ class ServiceNotification(private val status: MutableLiveData<Status>, private v
     private var holdWatch: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     /**
-     * Whether the service notification is up: from [show] until [close]. A poll whose blocking
-     * SystemInfo call was already in flight when the service stopped returns after [close]; with
-     * this cleared, it is dropped instead of posting the notification again, which then stayed,
-     * ongoing, after the VPN was stopped. Guarded by [lock], with [shown].
+     * Whether the service notification follows the core: from [show] until [stopping] or [close]. A
+     * poll whose blocking SystemInfo call was already in flight when the service stopped returns after
+     * [close]; with this cleared, it is dropped instead of posting the notification again, which then
+     * stayed, ongoing, after the VPN was stopped. Guarded by [lock], with [shown].
      */
     private var active = false
     private val lock = Any()
+
+    /**
+     * The kill switch blocks the traffic and nothing is connected ([show]). Stop then ends the block at
+     * once, whatever hold-to-stop says: the app shows "disconnected", with no button to hold.
+     */
+    private var blocked = false
 
     private val modeLabel: String
         get() = service.getString(
@@ -131,15 +137,20 @@ class ServiceNotification(private val status: MutableLiveData<Status>, private v
         return NotificationCompat.Action.Builder(0, service.getText(R.string.stop), intent).build()
     }
 
-    /** Puts the service in the foreground with a static status line (starting / connected). */
-    fun show(profileName: String, @StringRes contentTextId: Int) {
+    /** Puts the service in the foreground with a static status line (starting / connected / [blocked]). */
+    fun show(profileName: String, @StringRes contentTextId: Int, blocked: Boolean = false) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Application.notification.createNotificationChannel(
-                NotificationChannel(notificationChannel, "hiddify service", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(
+                    notificationChannel,
+                    service.getString(R.string.notification_channel_name),
+                    NotificationManager.IMPORTANCE_LOW,
+                )
             )
         }
         synchronized(lock) {
             active = true
+            this.blocked = blocked
             if (holdWatch == null) holdWatch = Settings.watchWidgetTap {
                 synchronized(lock) { shown?.let { render(it.title, it.text, it.header) } }
             }
@@ -151,7 +162,7 @@ class ServiceNotification(private val status: MutableLiveData<Status>, private v
         synchronized(lock) {
             if (!active) return
             // the kill switch can change while connected: the Stop button follows it
-            val next = Shown(profile.ifBlank { "Hiddify" }, text, header, KillSwitch.holdToStop)
+            val next = Shown(profile.ifBlank { "Hiddify" }, text, header, KillSwitch.holdToStop && !blocked)
             if (!foreground && next == shown) return
             shown = next
             val built = notificationBuilder
@@ -198,17 +209,46 @@ class ServiceNotification(private val status: MutableLiveData<Status>, private v
         }
     }
 
+    /**
+     * The service is stopping: the notification says so, without its Stop button, and is not
+     * refreshed any more. The service stays in the foreground until [close], once the core is closed:
+     * out of it but not stopped yet, it counts as a background service, and MIUI's memory cleaner
+     * ended the process there, less than a second into the stop (hiddify-app#3160).
+     */
+    fun stopping() {
+        stopRefreshing()
+        synchronized(lock) {
+            if (!active) return
+            active = false
+            shown = null
+            val built = notificationBuilder
+                .setContentText(service.getString(R.string.status_stopping))
+                .clearActions()
+                .build()
+            // an update, not startForeground again: from the background Android 12+ can refuse that
+            Application.notification.notify(notificationId, built)
+        }
+    }
+
+    /** Takes the notification down, and the service out of the foreground. */
     fun close() {
-        stopPolling()
-        coreClient = null // the next start sets up a new core server
+        stopRefreshing()
         synchronized(lock) {
             active = false
             shown = null
-            holdWatch?.let { Settings.unwatch(it) }
-            holdWatch = null
             ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_REMOVE)
             // and by its id, in case a refresh reposted it with notify()
             Application.notification.cancel(notificationId)
+        }
+    }
+
+    /** Ends all that refreshes the notification: the polls, the screen's broadcasts, the kill switch's watch. */
+    private fun stopRefreshing() {
+        stopPolling()
+        coreClient = null // the next start sets up a new core server
+        synchronized(lock) {
+            holdWatch?.let { Settings.unwatch(it) }
+            holdWatch = null
         }
         if (receiverRegistered) {
             service.unregisterReceiver(this)

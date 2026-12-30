@@ -27,9 +27,14 @@ ServiceBrand serviceBrand(Translations t, String id) {
     'grok' => (name: 'Grok', icon: Icons.bolt_rounded, color: const Color(0xFF8E8E93)),
     'copilot' => (name: 'Copilot', icon: Icons.assistant_outlined, color: const Color(0xFF7B61FF)),
     'antigravity' => (name: 'Antigravity', icon: Icons.rocket_launch_outlined, color: const Color(0xFF34A853)),
-    'notebooklm' => (name: 'NotebookLM', icon: Icons.menu_book_outlined, color: const Color(0xFF4285F4)),
+    'notebooklm' => (
+      name: 'Gemini Notebook (NotebookLM)',
+      icon: Icons.menu_book_outlined,
+      color: const Color(0xFF4285F4),
+    ),
     'qwen' => (name: 'Qwen', icon: Icons.forum_outlined, color: const Color(0xFF615CED)),
     'meta_ai' => (name: 'Meta AI (Muse)', icon: Icons.all_inclusive_rounded, color: const Color(0xFF0668E1)),
+    'perplexity' => (name: 'Perplexity', icon: Icons.travel_explore_rounded, color: const Color(0xFF20808D)),
     'netflix' => (name: 'Netflix', icon: Icons.movie_outlined, color: const Color(0xFFE50914)),
     'youtube_premium' => (name: 'YouTube Premium', icon: Icons.smart_display_outlined, color: const Color(0xFFFF0000)),
     'youtube_music' => (
@@ -40,6 +45,8 @@ ServiceBrand serviceBrand(Translations t, String id) {
     'spotify' => (name: 'Spotify', icon: Icons.music_note_rounded, color: const Color(0xFF1DB954)),
     'prime_video' => (name: 'Prime Video', icon: Icons.live_tv_rounded, color: const Color(0xFF00A8E1)),
     'tiktok' => (name: 'TikTok', icon: Icons.music_video_outlined, color: const Color(0xFF25F4EE)),
+    'discord' => (name: 'Discord', icon: Icons.headset_mic_outlined, color: const Color(0xFF5865F2)),
+    'telegram' => (name: 'Telegram', icon: Icons.telegram, color: const Color(0xFF26A5E4)),
     'google_search' => (name: names.googleSearch, icon: Icons.search_rounded, color: const Color(0xFF4285F4)),
     'wikipedia_editing' => (
       name: names.wikipediaEditing,
@@ -52,6 +59,7 @@ ServiceBrand serviceBrand(Translations t, String id) {
       icon: Icons.videogame_asset_outlined,
       color: const Color(0xFF0070D1),
     ),
+    'aws' => (name: 'Amazon Web Services (AWS)', icon: Icons.cloud_outlined, color: const Color(0xFFFF9900)),
     'ip_type' => (name: names.ipType, icon: Icons.dns_outlined, color: const Color(0xFF9E9E9E)),
     _ => (name: id, icon: Icons.public_rounded, color: const Color(0xFF9E9E9E)),
   };
@@ -71,16 +79,20 @@ String serviceAbout(Translations t, ServiceCheckResult result) {
     'notebooklm' => about.notebooklm,
     'qwen' => about.qwen,
     'meta_ai' => about.metaAi,
+    'perplexity' => about.perplexity,
     'netflix' => about.netflix,
     'youtube_premium' => about.youtubePremium,
     'youtube_music' => about.youtubeMusic,
     'spotify' => about.spotify,
     'prime_video' => about.primeVideo,
     'tiktok' => about.tiktok,
+    'discord' => about.discord,
+    'telegram' => about.telegram,
     'google_search' => about.googleSearch,
     'wikipedia_editing' => about.wikipediaEditing,
     'steam' => about.steam,
     'playstation' => about.playstation,
+    'aws' => about.aws,
     'ip_type' => about.ipType,
     _ => result.about,
   };
@@ -89,7 +101,7 @@ String serviceAbout(Translations t, ServiceCheckResult result) {
 final _googlePlaces = RegExp(r'^Google places the address in ([A-Z]{2})$');
 
 /// The services that go by the country of the address the services see.
-const _byAddress = {'gemini', 'antigravity', 'notebooklm', 'qwen', 'meta_ai', 'ip_type'};
+const _byAddress = {'gemini', 'antigravity', 'notebooklm', 'qwen', 'meta_ai', 'discord', 'telegram', 'aws', 'ip_type'};
 
 /// Whether [result] went by the country of the address: the services of [_byAddress], and TikTok
 /// when its page told no region (it is blocked only by the address's country).
@@ -111,6 +123,10 @@ String serviceDetail(Translations t, String detail) {
     'Cloudflare asks the browser to prove it is a person' => details.challenge,
     'the Premium page offers no plan and gives no reason' => details.noPlan,
     'the page tells no region: the country of the address' => details.addressCountry,
+    'the apps connect, but t.me does not open' => details.telegramAppsOnly,
+    "t.me opens, but Telegram's server does not answer the apps" => details.telegramSiteOnly,
+    "aws.amazon.com opens, but the console's sign-in page does not" => details.awsSiteOnly,
+    "the console's sign-in page opens, but aws.amazon.com does not" => details.awsConsoleOnly,
     'not offered in this region' ||
     'not available' ||
     'unsupported country' ||
@@ -359,7 +375,9 @@ class ServiceCheckDetails extends ConsumerWidget {
 
     return ListView(
       controller: controller,
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      // a padding of its own turns off the room a list leaves for the system's navigation bar, and
+      // the sheet's useSafeArea leaves out the bottom (#3184)
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         Row(
           children: [
@@ -499,7 +517,7 @@ class _StepCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SelectableText('GET ${step.url}', style: mono?.copyWith(fontWeight: FontWeight.w600)),
+          SelectableText('${_method(step)} ${step.url}', style: mono?.copyWith(fontWeight: FontWeight.w600)),
           const Gap(6),
           Wrap(
             spacing: 6,
@@ -541,6 +559,9 @@ class _StepCard extends ConsumerWidget {
   }
 }
 
+/// The step's HTTP method; a core from before it was told made only GET requests.
+String _method(ServiceCheckStep step) => step.method.isEmpty ? 'GET' : step.method;
+
 String _size(int bytes) => switch (bytes) {
   < 1024 => '$bytes B',
   < 1024 * 1024 => '${(bytes / 1024).toStringAsFixed(1)} KB',
@@ -554,7 +575,7 @@ String serviceCheckText(Translations t, ServiceCheckResult result) {
   final lines = <String>['${serviceBrand(t, result.id).name} (${result.id}): ${result.status.name}$region$detail'];
   for (final step in result.steps) {
     lines.add(
-      'GET ${step.url} → ${step.code == 0 ? 'no answer' : step.code} · ${step.durationMs} ms · ${step.size} B'
+      '${_method(step)} ${step.url} → ${step.code == 0 ? 'no answer' : step.code} · ${step.durationMs} ms · ${step.size} B'
       '${step.server.isEmpty ? '' : ' · ${step.server}'}',
     );
     for (final hop in step.redirects) {
@@ -592,12 +613,24 @@ Future<bool> openServiceRequestBot(WidgetRef ref, {String? service}) async {
 
 /// The button that asks for another service through the issues bot.
 class ServiceRequestButton extends ConsumerWidget {
-  const ServiceRequestButton({super.key});
+  const ServiceRequestButton({super.key, this.iconOnly = false});
+
+  /// Only the icon, the text as its tooltip: for a row too narrow for the label.
+  final bool iconOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider).requireValue;
+    if (iconOnly) {
+      return IconButton(
+        tooltip: t.dialogs.serviceCheck.request,
+        visualDensity: VisualDensity.compact,
+        onPressed: () => openServiceRequestBot(ref),
+        icon: const Icon(Icons.add_comment_outlined, size: 20),
+      );
+    }
     return TextButton.icon(
+      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
       onPressed: () => openServiceRequestBot(ref),
       icon: const Icon(Icons.add_comment_outlined, size: 18),
       label: Text(t.dialogs.serviceCheck.request),

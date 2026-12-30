@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/theme/theme_extensions.dart';
 import 'package:hiddify/features/chain/model/chain_enum.dart';
+import 'package:hiddify/features/chain/notifier/active_chain.dart';
 import 'package:hiddify/features/chain/notifier/chain_switch.dart';
 import 'package:hiddify/features/chain/overview/chain_mode_icon.dart';
 import 'package:hiddify/features/proxy/active/active_proxy_notifier.dart';
 import 'package:hiddify/features/proxy/model/connection_health.dart';
+import 'package:hiddify/features/proxy/model/ping_text.dart';
 import 'package:hiddify/features/proxy/model/proxy_entity.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
@@ -32,7 +34,7 @@ IconData chainIcon(ChainType type) => switch (type) {
 };
 
 /// What a working step shows: the server's name and its ping.
-String _serverDetail(OutboundInfo server) => '${server.name}  ·  ${server.urlTestDelay} ms';
+String _serverDetail(Translations t, OutboundInfo server) => '${server.name}  ·  ${pingText(t, server.urlTestDelay)}';
 
 /// The path the traffic takes, step by step, each with its state and what fixes it.
 class ConnectionHealthSheet extends ConsumerWidget {
@@ -96,7 +98,7 @@ class ConnectionHealthSheet extends ConsumerWidget {
       if (on) {
         await turnOnChain(ref, rowType);
       } else {
-        await ref.read(ConfigOptions.chainStatus.notifier).update(ChainStatus.off);
+        await ref.read(chainSwitchProvider).set(ChainStatus.off);
       }
     }
     final rowState = chain == null ? HealthState.blocked : hopState;
@@ -108,9 +110,7 @@ class ConnectionHealthSheet extends ConsumerWidget {
         child: FittedBox(
           child: ChainTypeIcon(
             type: rowType,
-            mode:
-                card?.hopMode ??
-                ref.watch(rowType.isUnblocker() ? ConfigOptions.unblockerMode : ConfigOptions.extraSecurityMode),
+            mode: card?.hopMode ?? ref.watch(activeChainProvider).modeOf(rowType),
             animate: chain != null && hopState != HealthState.blocked && hopState != HealthState.failed,
           ),
         ),
@@ -147,7 +147,7 @@ class ConnectionHealthSheet extends ConsumerWidget {
           icon: Icons.bolt_rounded,
           title: h.fastest,
           detail: switch (health.fastestState) {
-            HealthState.ok => _serverDetail(health.fastest!),
+            HealthState.ok => _serverDetail(t, health.fastest!),
             HealthState.failed => h.notResponding,
             _ => h.testing,
           },
@@ -163,7 +163,7 @@ class ConnectionHealthSheet extends ConsumerWidget {
           title: group == null ? h.yourServer : groupDisplayName(group, t),
           detail: switch (health.pick) {
             HealthState.ok when group == balanceGroupTag => ref.watch(ConfigOptions.defaultProxy).balanceGroupMode.present(t),
-            HealthState.ok => _serverDetail(health.server!),
+            HealthState.ok => _serverDetail(t, health.server!),
             HealthState.failed when group != null => h.notResponding,
             HealthState.failed => '${health.server?.name ?? ''}  ·  ${h.notResponding}',
             _ => h.testing,

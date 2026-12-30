@@ -2,9 +2,9 @@
 //  HiddifyWidget.swift
 //  HiddifyWidget
 //
-//  The home and lock screen widget: connection, ping, profile and proxy. Its timeline holds one
-//  entry and never asks for another: the app and the packet tunnel reload it when what it shows
-//  changes (WidgetShared), so it costs nothing while nothing changes.
+//  The home and lock screen widget: connection, ping, profile and proxy. The app and the packet
+//  tunnel reload it when what it shows changes (WidgetShared); its timeline asks for another look only
+//  while it connects or disconnects, and now and then while connected, for a new ping.
 //
 
 import AppIntents
@@ -14,7 +14,7 @@ import WidgetKit
 
 struct HiddifyEntry: TimelineEntry {
     let date: Date
-    let data: WidgetData
+    var data: WidgetData
 }
 
 struct HiddifyProvider: TimelineProvider {
@@ -29,8 +29,10 @@ struct HiddifyProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<HiddifyEntry>) -> Void) {
-        let entry = HiddifyEntry(date: Date(), data: WidgetData(snapshot: WidgetShared.load()))
-        completion(Timeline(entries: [entry], policy: .never))
+        Task {
+            let data = await WidgetData.current()
+            completion(Timeline(entries: HiddifyEntry.timeline(data), policy: data.reloadPolicy))
+        }
     }
 }
 
@@ -41,9 +43,10 @@ struct HiddifyWidgetView: View {
 
     var body: some View {
         face
+            .tintedFace()
             .environment(\.layoutDirection, entry.data.rtl ? .rightToLeft : .leftToRight)
             .environment(\.widgetPersian, entry.data.snapshot.fa ?? false)
-            .widgetBackground(isAccessory ? nil : Palette.surface(scheme))
+            .widgetBackground(isAccessory ? nil : Palette.glass(scheme))
     }
 
     private var isAccessory: Bool {
@@ -57,7 +60,6 @@ struct HiddifyWidgetView: View {
         let data = entry.data
         switch family {
         case .systemSmall:
-            // the whole 2x2 is one tap before iOS 17; from 17 the Hi button connects by itself
             SmallFace(data: data).widgetURL(data.smallFaceURL)
         case .systemMedium:
             MediumFace(data: data).widgetURL(data.homeURL)
@@ -88,10 +90,10 @@ struct HiddifyWidgetView: View {
 
 extension View {
     /// The widget's background, where iOS 17 wants it (it then adds the margins itself).
-    @ViewBuilder func widgetBackground(_ background: Color?) -> some View {
+    @ViewBuilder func widgetBackground<Background: ShapeStyle>(_ background: Background?) -> some View {
         if #available(iOS 17.0, *) {
             containerBackground(for: .widget) {
-                if let background { background } else { Color.clear }
+                if let background { Rectangle().fill(background) } else { Color.clear }
             }
         } else if let background {
             padding(16).background(background)
@@ -101,8 +103,11 @@ extension View {
     }
 }
 
+/// The widget before iOS 17, without Edit Widget's buttons: [HiddifyConfigurableWidget] from 17.
+/// Its own kind: two widgets of one kind can not both be in the bundle. A widget placed on iOS 15
+/// or 16 before 6.2 is of the kind the configurable one now has, and is placed again once.
 struct HiddifyWidget: Widget {
-    private var families: [WidgetFamily] {
+    static var families: [WidgetFamily] {
         var families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
         if #available(iOS 16.0, *) {
             families += [.accessoryCircular, .accessoryRectangular, .accessoryInline]
@@ -111,22 +116,202 @@ struct HiddifyWidget: Widget {
     }
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: WidgetShared.kind, provider: HiddifyProvider()) { entry in
+        StaticConfiguration(kind: WidgetShared.legacyKind, provider: HiddifyProvider()) { entry in
             HiddifyWidgetView(entry: entry)
         }
         .configurationDisplayName("Hiddify")
         .description("Connection, ping, profile and proxy at a glance.")
-        .supportedFamilies(families)
+        .supportedFamilies(Self.legacyFamilies)
+    }
+
+    /// No size from iOS 17, where [HiddifyConfigurableWidget] takes its place.
+    private static var legacyFamilies: [WidgetFamily] {
+        if #available(iOS 17.0, *) { return [] }
+        return families
     }
 }
 
 @main
 struct HiddifyWidgetBundle: WidgetBundle {
     var body: some Widget {
+        // From iOS 17 the widget with Edit Widget's buttons, of the kind the widget always had, so
+        // one placed before keeps its place; before 17 the one without. The builder takes no else,
+        // so the older one is there on 17 too, offering no size.
+        if #available(iOS 17.0, *) {
+            HiddifyConfigurableWidget()
+        }
         HiddifyWidget()
         if #available(iOS 18.0, *) {
             HiddifyControl()
         }
+    }
+}
+
+
+// MARK: - Profile list
+
+/// Opens the profile list in the widgets of one size ([WidgetShared.picking]), turns its page, or
+/// closes it, in the widget itself: the app is not needed for it.
+@available(iOS 17.0, *)
+struct WidgetPickIntent: AppIntent {
+    static var title: LocalizedStringResource = "Profile list"
+    static var isDiscoverable = false
+
+    /// The size whose widgets show the list; none closes it.
+    @Parameter(title: "Size")
+    var size: String?
+    /// The page turned to; none opens the list at the active profile's.
+    @Parameter(title: "Page")
+    var page: Int?
+
+    init() {}
+
+    init(size: String?, page: Int? = nil) {
+        self.size = size
+        self.page = page
+    }
+
+    func perform() async throws -> some IntentResult {
+        WidgetShared.setPicking(size, page: page)
+        return .result()
+    }
+}
+
+// MARK: - Edit Widget
+
+/// What Edit Widget offers: a switch for each button the large widget can show under it (Android
+/// widget/WidgetConfig.kt), in the row's order. Its key is the one the snapshot's toggles and the
+/// widget's links use; app-based routing is Android's own. Switches, not one list: iOS 26 gives the
+/// timeline an empty list of AppEnum values even when Edit Widget shows the ones picked.
+@available(iOS 17.0, *)
+struct WidgetButtonsIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Buttons"
+    static var description = IntentDescription("Shown in a row under the widget")
+
+    @Parameter(title: "Extra security", default: false) var extra: Bool
+    @Parameter(title: "Unblocker", default: false) var unblocker: Bool
+    @Parameter(title: "IPv6", default: false) var ipv6: Bool
+    @Parameter(title: "Connection sharing", default: false) var lan: Bool
+    @Parameter(title: "Kill switch", default: false) var killswitch: Bool
+    @Parameter(title: "Proxy mode", default: false) var mode: Bool
+
+    init() {}
+
+    /// The keys of the buttons switched on, in the row's order.
+    var buttons: [String] {
+        [("extra", extra), ("unblocker", unblocker), ("ipv6", ipv6), ("lan", lan), ("killswitch", killswitch), ("mode", mode)]
+            .filter(\.1).map(\.0)
+    }
+
+    /// The small and medium widgets have no room for buttons, and do not offer them.
+    static var parameterSummary: some ParameterSummary {
+        When(widgetFamily: .equalTo, .systemLarge) {
+            Summary {
+                \.$extra
+                \.$unblocker
+                \.$ipv6
+                \.$lan
+                \.$killswitch
+                \.$mode
+            }
+        } otherwise: {
+            Summary()
+        }
+    }
+}
+
+/// The timeline of a widget with its buttons, else as [HiddifyProvider].
+@available(iOS 17.0, *)
+struct HiddifyIntentProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> HiddifyEntry {
+        HiddifyEntry(date: Date(), data: .sample)
+    }
+
+    func snapshot(for configuration: WidgetButtonsIntent, in context: Context) async -> HiddifyEntry {
+        let data = WidgetData(snapshot: WidgetShared.load(), buttons: configuration.buttons, picking: context.family.picking)
+        return HiddifyEntry(date: Date(), data: context.isPreview && data.snapshot.l == nil ? .sample : data)
+    }
+
+    func timeline(for configuration: WidgetButtonsIntent, in context: Context) async -> Timeline<HiddifyEntry> {
+        let data = await WidgetData.current(buttons: configuration.buttons, picking: context.family.picking)
+        // the lock screen's faces open the app, so only the home screen's say a second tap stops
+        let home = ![.accessoryCircular, .accessoryRectangular, .accessoryInline].contains(context.family)
+        let entries = HiddifyEntry.timeline(data, armedUntil: home ? WidgetShared.stopArmedUntil : nil, turns: home && data.showsUpdate)
+        return Timeline(entries: entries, policy: data.reloadPolicy)
+    }
+}
+
+private extension WidgetFamily {
+    /// Whether the widgets of this size show the profile list ([WidgetPick] names the size so).
+    var picking: Bool { WidgetShared.picking == "\(self)" }
+}
+
+extension WidgetData {
+    /// What the widget shows now, its status corrected by the tunnel's own ([WidgetShared.follow]).
+    static func current(buttons: [String] = [], picking: Bool = false) async -> WidgetData {
+        let managers = try? await NETunnelProviderManager.loadAllFromPreferences()
+        switch managers.map({ $0.first?.connection.status ?? .invalid }) {
+        case .connected, .reasserting: WidgetShared.follow(up: true)
+        case .disconnected, .invalid: WidgetShared.follow(up: false)
+        default: break // on its way, or iOS did not say
+        }
+        var data = WidgetData(snapshot: WidgetShared.load(), buttons: buttons, picking: picking)
+        data.pickingPage = WidgetShared.pickingPage
+        // the app makes the VPN configuration at its first connection
+        data.connectsInApp = managers?.isEmpty == true || !WidgetShared.startsActiveProfile
+        data.coreUnreachable = data.running && !WidgetShared.coreReachable
+        data.updatingSince = WidgetShared.updatingSince
+        return data
+    }
+
+    /// Looks again when a connect or disconnect should have been answered. While connected it does so
+    /// for a new ping, for which the tunnel asks no reload (WidgetConnection.tellsMore), and in case iOS
+    /// put the reload for the first ping off. Not more often: iOS allows a few dozen looks a day.
+    var reloadPolicy: TimelineReloadPolicy {
+        if busy { return .after(Date().addingTimeInterval(WidgetShared.answerWindow + 1)) }
+        guard running else { return .never }
+        return .after(Date().addingTimeInterval(status == "waiting" ? 5 * 60 : 15 * 60))
+    }
+}
+
+extension HiddifyEntry {
+    /// The entries for [data]: one now, and one when each thing that shows for a while alone ends,
+    /// also with the app suspended: an update that never ended ([WidgetShared.updateLimit]), its
+    /// outcome, an armed stop ([WidgetShared.stopArmedUntil]). While an update runs also one each
+    /// second, where its arrows show ([turns]): from each to the next they turn once ([UpdateDisc]).
+    static func timeline(_ data: WidgetData, armedUntil: Date? = nil, turns: Bool = false) -> [HiddifyEntry] {
+        let now = Date()
+        let updatingUntil = data.updatingSince?.addingTimeInterval(WidgetShared.updateLimit)
+        let resultUntil = data.snapshot.updateResult != nil ? WidgetShared.updateResultUntil : nil
+        let armedUntil = data.up && data.snapshot.holdToStop == true ? armedUntil : nil
+        func at(_ date: Date) -> HiddifyEntry {
+            func before(_ end: Date?) -> Bool { end.map { date < $0 } ?? false }
+            var shown = data
+            if !before(updatingUntil) { shown.snapshot.updating = nil }
+            if !before(resultUntil) { shown.snapshot.updateResult = nil }
+            shown.armed = before(armedUntil)
+            if shown.snapshot.updating == true, let since = data.updatingSince {
+                shown.updateTurns = Int(date.timeIntervalSince(since)) + 1
+            }
+            return HiddifyEntry(date: date, data: shown)
+        }
+        let left = turns ? updatingUntil.map { max(0, Int($0.timeIntervalSince(now))) } ?? 0 : 0
+        let turning = (0..<left).map { now.addingTimeInterval(TimeInterval($0 + 1)) }
+        return ([now] + (turning + [updatingUntil, resultUntil, armedUntil].compactMap { $0 }).filter { $0 > now }.sorted()).map(at)
+    }
+}
+
+/// The home and lock screen widget from iOS 17: as [HiddifyWidget], with Edit Widget's buttons.
+/// Same kind, so a widget placed before keeps its place.
+@available(iOS 17.0, *)
+struct HiddifyConfigurableWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: WidgetShared.kind, intent: WidgetButtonsIntent.self, provider: HiddifyIntentProvider()) { entry in
+            HiddifyWidgetView(entry: entry)
+        }
+        .configurationDisplayName("Hiddify")
+        .description("Connection, ping, profile and proxy at a glance.")
+        .supportedFamilies(HiddifyWidget.families)
     }
 }
 
@@ -142,11 +327,22 @@ struct HiddifyControl: ControlWidget {
             ControlWidgetToggle("Hiddify", isOn: isOn, action: SetVPNIntent()) { on in
                 // the app's own words, in its language, once it has sent a snapshot
                 let data = WidgetData(snapshot: WidgetShared.load())
-                Label(data.label(on ? "on" : "off"), image: "HiddifyMark")
+                // Control Center draws only symbols: as the system's flashlight, the filled mark, white
+                // while off and in the tint while on
+                Label(data.label(on ? "on" : "off"), image: "hiddify.mark.fill")
+                    .controlWidgetStatus(Self.status(data, on))
             }
+            .tint(Palette.brand)
         }
         .displayName("Hiddify")
         .description("Connects or disconnects the Hiddify VPN.")
+    }
+
+    /// What Control Center says for a moment as a tap turns the toggle [on] or off: also why the
+    /// toggle then goes back ([WidgetVPN.tapped]).
+    private static func status(_ data: WidgetData, _ on: Bool) -> String {
+        if on { return data.label(WidgetShared.startsActiveProfile ? "on" : "openApp") }
+        return data.label(data.snapshot.holdToStop == true && WidgetShared.stopArmedUntil == nil ? "tapAgain" : "off")
     }
 }
 
@@ -156,97 +352,7 @@ struct HiddifyControlProvider: ControlValueProvider {
 
     func currentValue() async throws -> Bool {
         // a tap's own "connecting" or "disconnecting" reloads the toggle before the tunnel answers:
-        // keep the asked value until the tunnel writes its own status
-        switch WidgetShared.load().status {
-        case "connecting": return true
-        case "disconnecting": return false
-        default: break
-        }
-        guard let manager = try await NETunnelProviderManager.loadAllFromPreferences().first else {
-            return false
-        }
-        return WidgetVPN.isRunning(manager)
-    }
-}
-
-/// The Control Center toggle's action: turns the tunnel on or off, as the toggle asks.
-@available(iOS 18.0, *)
-struct SetVPNIntent: SetValueIntent {
-    static var title: LocalizedStringResource = "Turn Hiddify on or off"
-    static var description = IntentDescription("Connects or disconnects the Hiddify VPN.")
-    static var openAppWhenRun = false
-    static var isDiscoverable = false
-
-    @Parameter(title: "Connected")
-    var value: Bool
-
-    init() {}
-
-    func perform() async throws -> some IntentResult {
-        try await WidgetVPN.set(on: value)
-        return .result()
-    }
-}
-
-// MARK: - Connect and disconnect from the widget
-
-/// The Hi button's tap: starts or stops the packet tunnel from the widget itself, without opening
-/// the app. What it does follows the tunnel's real state, not the widget's last picture of it.
-@available(iOS 17.0, *)
-struct ToggleVPNIntent: AppIntent {
-    static var title: LocalizedStringResource = "Connect or disconnect"
-    static var description = IntentDescription("Starts or stops the Hiddify VPN.")
-    static var openAppWhenRun = false
-    static var isDiscoverable = false
-
-    func perform() async throws -> some IntentResult {
-        try await WidgetVPN.set(on: nil)
-        return .result()
-    }
-}
-
-/// Starts or stops the packet tunnel from the widget extension (the Hi button, the Control Center
-/// toggle). Started this way the tunnel gets no options and starts the core from the app's last
-/// request (ExtensionProvider), as when the VPN is turned on in Settings.
-enum WidgetVPN {
-    static func isRunning(_ manager: NETunnelProviderManager) -> Bool {
-        switch manager.connection.status {
-        case .connected, .connecting, .reasserting: return true
-        default: return false
-        }
-    }
-
-    /// Turns the tunnel [on] or off; nil turns it the other way from how it is now.
-    static func set(on: Bool?) async throws {
-        // the app makes the VPN configuration at its first connection; until then only it can
-        guard let manager = try await NETunnelProviderManager.loadAllFromPreferences().first else {
-            return
-        }
-        let running = isRunning(manager)
-        let start = on ?? !running
-        if start == running { return }
-        if !start {
-            WidgetShared.saveServiceStatus("disconnecting")
-            // on-demand (always on) would start it again at once: the app's disconnect turns it off too
-            if manager.isOnDemandEnabled {
-                manager.isOnDemandEnabled = false
-                manager.onDemandRules = []
-                try? await manager.saveToPreferences()
-            }
-            manager.connection.stopVPNTunnel()
-            return
-        }
-        WidgetShared.saveServiceStatus("connecting")
-        do {
-            if !manager.isEnabled {
-                manager.isEnabled = true
-                try await manager.saveToPreferences()
-                try await manager.loadFromPreferences()
-            }
-            try manager.connection.startVPNTunnel()
-        } catch {
-            WidgetShared.saveServiceStatus("stopped")
-            throw error
-        }
+        // the asked value stays until then
+        await WidgetData.current().up
     }
 }

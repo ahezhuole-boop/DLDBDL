@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiddify/core/localization/translations.dart';
+import 'package:hiddify/core/preferences/general_preferences.dart';
 import 'package:hiddify/core/preferences/preferences_provider.dart';
 import 'package:hiddify/features/home_widget/home_widget_actions.dart';
+import 'package:hiddify/features/profile/notifier/active_profile_notifier.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/singbox/model/singbox_config_enum.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -11,9 +13,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   Future<ProviderContainer> containerWith(Map<String, Object> stored) async {
     SharedPreferences.setMockInitialValues(stored);
-    final container = ProviderContainer(overrides: [translationsProvider.overrideWith((ref) => AppLocale.en.build())]);
+    final container = ProviderContainer(
+      overrides: [
+        translationsProvider.overrideWith((ref) => AppLocale.en.build()),
+        activeProfileProvider.overrideWithBuild((ref, _) => Stream.value(null)),
+      ],
+    );
     addTearDown(container.dispose);
     await container.read(sharedPreferencesProvider.future);
+    // the app always listens to it
+    await container.listen(activeProfileProvider.future, (_, _) {}).read();
     return container;
   }
 
@@ -47,6 +56,24 @@ void main() {
 
     await flipQuickToggle(c.read, QuickToggle.unblocker);
     expect(c.read(ConfigOptions.chainStatus), ChainStatus.off);
+  });
+
+  test('a chain turned on from a widget asks for its provider terms only while they are missing', () async {
+    final c = await containerWith({});
+    await c.read(ConfigOptions.extraSecurityMode.notifier).update(ChainMode.warp);
+    await c.read(ConfigOptions.unblockerMode.notifier).update(ChainMode.psiphon);
+    final on = Uri.parse('hiddify://widget/toggle/extra/on');
+    expect(chainTermsNeededFor(c.read, on), ChainMode.warp);
+    expect(chainTermsNeededFor(c.read, Uri.parse('hiddify://widget/toggle/unblocker/on')), ChainMode.psiphon);
+    // turning off, and the other buttons, need no terms
+    expect(chainTermsNeededFor(c.read, Uri.parse('hiddify://widget/toggle/extra/off')), isNull);
+    expect(chainTermsNeededFor(c.read, Uri.parse('hiddify://widget/toggle/ipv6/on')), isNull);
+
+    await c.read(Preferences.warpConsentGiven.notifier).update(true);
+    expect(chainTermsNeededFor(c.read, on), isNull);
+    // a chain through a profile has no provider terms
+    await c.read(ConfigOptions.unblockerMode.notifier).update(ChainMode.profile);
+    expect(chainTermsNeededFor(c.read, Uri.parse('hiddify://widget/toggle/unblocker/on')), isNull);
   });
 
   test('a toggle link turns the setting to the state it asks for, once', () async {

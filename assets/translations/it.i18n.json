@@ -292,6 +292,7 @@
           "success": "Profilo salvato"
         },
         "invalidUrl": "URL non valido",
+        "skippedLinks": "Configurazioni non leggibili: ${count}\n${reason}",
         "add": {
           "failure": "Impossibile aggiungere il profilo"
         },
@@ -1125,10 +1126,13 @@
         "prepareFailed": "Impossibile preparare il report. Torna indietro e riprova.",
         "uploading": "Caricamento…",
         "save": "Salva il report",
-        "saveDesktopMsg": "Scegli dove conservarlo",
-        "saveMobileMsg": "Nel menu, scegli Save to Files o Downloads",
+        "saveMsg": "Scegli dove conservarlo",
         "openBot": "Apri il bot di assistenza e tocca Start",
         "openBotButton": "Apri il bot",
+        "sendToBot": "Invia il report al bot",
+        "sendToBotMsg": "Nel menu, scegli Telegram e poi il bot",
+        "sendTelegram": "Invia a Telegram",
+        "download": "Scarica",
         "openMail": "Apri la tua app di posta",
         "openMailMsg": "Un nuovo messaggio a $address con l'oggetto già compilato",
         "openMailButton": "Apri la posta",
@@ -1283,6 +1287,12 @@
     "errorDetails": "Dettagli dell’errore",
     "reconnect": "Riconnetti",
     "reconnectMsg": "Riconnessione per applicare le modifiche…",
+    "forwarding": {
+      "title": "L’inoltro IP di Windows blocca la VPN",
+      "message": "È attivo per “${adapter}”. Disattivandolo si interrompono l’hotspot mobile e la condivisione Internet su quella scheda. Hiddify lo riattiva quando ti disconnetti.",
+      "turnOff": "Disattiva",
+      "failed": "Impossibile disattivare l’inoltro IP. Disattiva l’hotspot mobile nelle Impostazioni di Windows, poi riprova."
+    },
     "health": {
       "title": "Controllo della connessione",
       "allGood": "Il tuo traffico passa",
@@ -1468,6 +1478,10 @@
       "missingPrivilegeMsg": "Impossibile avviare la modalità VPN. Riavvia l’app come amministratore oppure cambia la modalità del servizio.",
       "tunAddressInUse": "È attiva un’altra VPN",
       "tunAddressInUseMsg": "Impossibile avviare la modalità VPN. Disattiva l’altra VPN oppure cambia la modalità del servizio.",
+      "portUnavailable": "La porta ${port} non è disponibile",
+      "portUnavailableMsg": "Il sistema o un’altra app la sta usando. Scegli un’altra porta nelle impostazioni.",
+      "portUnavailableOffer": "Il sistema o un’altra app la sta usando. Hiddify può usare la porta ${newPort} al suo posto. Le app e i dispositivi configurati con la porta ${port} hanno bisogno di quella nuova.",
+      "usePort": "Usa la porta ${port}",
       "invalidConfigOptions": "Opzioni di configurazione non valide",
       "invalidConfig": "Configurazione non valida",
       "missingConfig": "La configurazione di questo profilo manca. Aggiorna il profilo o aggiungilo di nuovo."

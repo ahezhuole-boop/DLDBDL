@@ -292,6 +292,7 @@
           "success": "መገለጫ ተቀምጧል"
         },
         "invalidUrl": "ልክ ያልሆነ URL",
+        "skippedLinks": "ሊነበቡ ያልቻሉ ውቅሮች፦ ${count}\n${reason}",
         "add": {
           "failure": "መገለጫ መጨመር አልተቻለም"
         },
@@ -1125,10 +1126,13 @@
         "prepareFailed": "ሪፖርቱን ማዘጋጀት አልተቻለም። ተመልሰው እንደገና ይሞክሩ።",
         "uploading": "በመስቀል ላይ…",
         "save": "ሪፖርቱን ያስቀምጡ",
-        "saveDesktopMsg": "የሚቀመጥበትን ቦታ ይምረጡ",
-        "saveMobileMsg": "በምናሌው ውስጥ Save to Files ወይም Downloads ይምረጡ",
+        "saveMsg": "የሚቀመጥበትን ቦታ ይምረጡ",
         "openBot": "የድጋፍ ቦቱን ከፍተው Start ይንኩ",
         "openBotButton": "ቦቱን ክፈት",
+        "sendToBot": "ሪፖርቱን ወደ ቦቱ ይላኩ",
+        "sendToBotMsg": "በምናሌው ውስጥ Telegram ከዚያም ቦቱን ይምረጡ",
+        "sendTelegram": "ወደ Telegram ላክ",
+        "download": "አውርድ",
         "openMail": "የኢሜይል መተግበሪያዎን ይክፈቱ",
         "openMailMsg": "ርዕሰ ጉዳዩ የተሞላበት አዲስ መልዕክት ወደ $address",
         "openMailButton": "ኢሜይል ክፈት",
@@ -1283,6 +1287,12 @@
     "errorDetails": "የስህተት ዝርዝሮች",
     "reconnect": "እንደገና ይገናኙ",
     "reconnectMsg": "ለውጦችን ለመተግበር እንደገና በመገናኘት ላይ…",
+    "forwarding": {
+      "title": "በWindows ውስጥ ያለው IP ማስተላለፍ VPNን ያግዳል",
+      "message": "ለ“${adapter}” በርቷል። ሲያጠፉት በእሱ ላይ ያለው የሞባይል ሆትስፖት እና የኢንተርኔት ማጋራት ይቆማል። ግንኙነቱን ሲያቋርጡ Hiddify መልሶ ያበራዋል።",
+      "turnOff": "አጥፋ",
+      "failed": "IP ማስተላለፍን ማጥፋት አልተቻለም። በWindows ቅንብሮች ውስጥ የሞባይል ሆትስፖትን ያጥፉ፣ ከዚያ እንደገና ይሞክሩ።"
+    },
     "health": {
       "title": "የግንኙነት ፍተሻ",
       "allGood": "ትራፊክዎ ያልፋል",
@@ -1468,6 +1478,10 @@
       "missingPrivilegeMsg": "የVPN ሁነታ መጀመር አይችልም። መተግበሪያውን እንደ አስተዳዳሪ እንደገና ያስጀምሩት ወይም የአገልግሎት ሁነታን ይቀይሩ።",
       "tunAddressInUse": "ሌላ VPN ንቁ ነው",
       "tunAddressInUseMsg": "የVPN ሁነታ መጀመር አይችልም። ሌላውን VPN ያጥፉ ወይም የአገልግሎት ሁነታን ይቀይሩ።",
+      "portUnavailable": "ወደብ ${port} አይገኝም",
+      "portUnavailableMsg": "ስርዓቱ ወይም ሌላ መተግበሪያ እየተጠቀመበት ነው። በቅንብሮች ውስጥ ሌላ ወደብ ይምረጡ።",
+      "portUnavailableOffer": "ስርዓቱ ወይም ሌላ መተግበሪያ እየተጠቀመበት ነው። Hiddify በምትኩ ወደብ ${newPort} መጠቀም ይችላል። በወደብ ${port} ያዋቀሯቸው መተግበሪያዎች እና መሣሪያዎች አዲሱን ወደብ ይፈልጋሉ።",
+      "usePort": "ወደብ ${port} ተጠቀም",
       "invalidConfigOptions": "ልክ ያልሆኑ የውቅር አማራጮች",
       "invalidConfig": "ልክ ያልሆነ ውቅር",
       "missingConfig": "የዚህ መገለጫ ውቅር ጠፍቷል። መገለጫውን ያዘምኑ ወይም እንደገና ያክሉት።"

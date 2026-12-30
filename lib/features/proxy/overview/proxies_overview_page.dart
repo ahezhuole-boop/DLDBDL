@@ -1,16 +1,21 @@
+import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/preferences/general_preferences.dart';
 import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/core/widget/adaptive_icon.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
+import 'package:hiddify/features/proxy/keep_top/keep_top_dialog.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_top_widgets.dart';
-import 'package:hiddify/features/proxy/keep_top/proxies_filter_dialog.dart';
 import 'package:hiddify/features/proxy/model/proxy_entity.dart';
 import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart';
 import 'package:hiddify/features/proxy/widget/proxy_tile.dart';
+import 'package:hiddify/features/proxy/widget/upload_test_dialog.dart';
+import 'package:hiddify/features/route_rules/model/proxy_filter.dart';
+import 'package:hiddify/hiddifycore/generated/google/protobuf/timestamp.pb.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hiddify/utils/utils.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -64,22 +69,18 @@ class ProxiesOverviewPage extends HookConsumerWidget with PresLogger {
             FloatingActionButton.small(
               heroTag: 'upload-test',
               onPressed: () async {
-                final count = group.items.where((e) => !e.isGroup && !e.resting).length;
-                if (await ref.read(dialogNotifierProvider.notifier).showSpeedTest(count: count)) {
-                  await ref.read(proxiesOverviewNotifierProvider.notifier).speedTestAll();
-                }
+                final target = await ref
+                    .read(dialogNotifierProvider.notifier)
+                    .showSpeedTest(proxies: group.items.where((e) => !e.isGroup && !e.resting).toList());
+                if (target == null) return;
+                await ref
+                    .read(proxiesOverviewNotifierProvider.notifier)
+                    .speedTestAll(untestedOnly: target == SpeedTestTarget.untested);
               },
               tooltip: t.pages.proxies.speedTest.title,
               child: const Icon(Icons.speed_rounded),
             ),
-          const Gap(12),
-          FloatingActionButton(
-            // the group shown: the main one, or a routing rule's
-            onPressed: () async =>
-                await ref.read(proxiesOverviewNotifierProvider.notifier).urlTest(proxies.value?.tag ?? "select"),
-            tooltip: t.pages.proxies.testDelay,
-            child: const Icon(Icons.bolt_rounded),
-          ),
+          if (proxies.value case final group?) ...[const Gap(12), _TestAllButton(group)],
         ],
       ),
       body: proxies.when(
@@ -92,11 +93,10 @@ class ProxiesOverviewPage extends HookConsumerWidget with PresLogger {
                   // the proxies in use, then, folded, the ones keep top left at rest
                   final inUse = filter.apply(group.items.where((e) => !e.resting).toList(), selectedTag: group.selected);
                   final resting = filter.apply(group.items.where((e) => e.resting).toList(), selectedTag: group.selected);
-                  // a routing rule's group has its own auto groups, "lowest §rule-1§": by their shown name
-                  final listed = inUse
-                      .where((e) => !(e.isGroup && (e.tagDisplay == lowestGroupTag || e.tagDisplay == balanceGroupTag)))
-                      .length;
+                  final listed = proxiesListed(group, inUse);
                   final groups = ref.read(proxiesOverviewNotifierProvider.notifier).groups;
+                  // the servers behind the automatic mode selected
+                  final carrying = ref.read(proxiesOverviewNotifierProvider.notifier).inUse(group);
                   Widget grid(List<OutboundInfo> items) => SliverGrid.builder(
                     itemCount: items.length,
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -110,6 +110,7 @@ class ProxiesOverviewPage extends HookConsumerWidget with PresLogger {
                         // a row keeps its own proxy when the list re-sorts, so a pop plays only on arrival
                         key: ValueKey(proxy.tag),
                         selected: group.selected == proxy.tag,
+                        inUse: carrying.contains(proxy.tag),
                         // a pick goes through hundreds of proxies, a row or two change every second:
                         // their values change in place, nothing pops or loops
                         quiet: group.keepTopPicking,
@@ -199,7 +200,48 @@ class ProxiesOverviewPage extends HookConsumerWidget with PresLogger {
   }
 }
 
-/// The items of the proxies page menu.
+/// Tests the proxies of [group], the one shown: the main one, or a routing rule's. It turns while
+/// their results come, or the tap would seem to do nothing until the first of them.
+class _TestAllButton extends HookConsumerWidget {
+  const _TestAllButton(this.group);
+
+  final OutboundGroup group;
+
+  /// How long it waits for one more result. A dead proxy fails sooner; one that never gets a result
+  /// (its tunnel still connecting) must not keep the button busy.
+  static const _wait = Duration(seconds: 30);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(translationsProvider).requireValue;
+    final scheme = Theme.of(context).colorScheme;
+    // the proxies asked for, with the time of their last test then
+    final asked = useState(const <String, Timestamp>{});
+    final waiting = waitingForTest(asked.value, group.items);
+    useEffect(() {
+      if (waiting == 0) return null;
+      final timer = Timer(_wait, () => asked.value = const {});
+      return timer.cancel;
+    }, [asked.value, waiting]);
+
+    Future<void> test() async {
+      asked.value = testTimes(group.items);
+      // a test the core did not take has no result to wait for; the notifier told the user why
+      final started = await ref.read(proxiesOverviewNotifierProvider.notifier).urlTest(group.tag);
+      if (!started && context.mounted) asked.value = const {};
+    }
+
+    final testing = waiting > 0;
+    return FloatingActionButton(
+      onPressed: testing ? null : test,
+      backgroundColor: testing ? scheme.surfaceContainerHighest : null,
+      tooltip: testing ? t.pages.proxies.keepTop.retesting(n: waiting) : t.pages.proxies.testDelay,
+      child: testing
+          ? const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3))
+          : const Icon(Icons.bolt_rounded),
+    );
+  }
+}
 
 /// The groups the proxies page shows, one at a time: the main one, and the group of each routing
 /// rule's proxy filter, with a word on what such a group is while it is shown.
@@ -233,7 +275,9 @@ class _GroupSwitcher extends ConsumerWidget {
                           ? const Icon(Icons.link_rounded, size: 18)
                           : null,
                       label: Text(
-                        isRuleGroupTag(group.tag) || isChainProfileGroupTag(group.tag)
+                        isRuleGroupTag(group.tag)
+                            ? ProxyFilter.shortName(groupTagName(group.tag))
+                            : isChainProfileGroupTag(group.tag)
                             ? groupTagName(group.tag)
                             : t.pages.proxies.mainGroup,
                       ),
@@ -248,7 +292,7 @@ class _GroupSwitcher extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                t.pages.proxies.ruleGroupNote(filter: groupTagName(shown)),
+                t.pages.proxies.ruleGroupNote(filter: ProxyFilter.parse(groupTagName(shown)).texts.join(', ')),
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ),

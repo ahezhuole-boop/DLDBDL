@@ -3,6 +3,7 @@ package com.hiddify.hiddify
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
+import com.hiddify.hiddify.bg.CorePorts
 import com.hiddify.hiddify.bg.ProxyService
 import com.hiddify.hiddify.bg.VPNService
 import com.hiddify.hiddify.constant.PerAppProxyMode
@@ -80,6 +81,14 @@ object Settings {
     val killSwitchAllowLan: Boolean
         get() = preferences.getBoolean(SettingsKey.KILL_SWITCH_ALLOW_LAN, true)
 
+    /** Shortcuts and other apps connect and disconnect through ShortcutActivity; off, they only open the app. */
+    val externalControl: Boolean
+        get() = preferences.getBoolean(SettingsKey.EXTERNAL_CONTROL, true)
+
+    /** Uses every network of the device at once (ConfigOptions.combineNetworks, bg/CombinedNetworks.kt). */
+    val combineNetworks: Boolean
+        get() = preferences.getBoolean(SettingsKey.COMBINE_NETWORKS, false)
+
     /** Calls [onOff] once the kill switch is turned off; the returned listener must be kept and unwatched. */
     fun watchKillSwitchOff(onOff: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -128,9 +137,21 @@ object Settings {
         set(value) =
             preferences.edit().putBoolean(SettingsKey.SYSTEM_PROXY_ENABLED, value).apply()
 
+    /**
+     * The user wants the connection. Android's restart of the sticky service and the start after a
+     * reboot go by it (StartCommand.isUnwantedRestart, BootReceiver), so a stop is written at once:
+     * `apply` writes 100 ms later, and a phone's memory cleaner can end the process in the middle of
+     * a stop (hiddify-app#3160). The VPN would then come back though the user stopped it.
+     */
     var startedByUser: Boolean
         get() = preferences.getBoolean(SettingsKey.STARTED_BY_USER, false)
-        set(value) = preferences.edit().putBoolean(SettingsKey.STARTED_BY_USER, value).apply()
+        set(value) = saveStartedByUser(preferences, value)
+
+    internal fun saveStartedByUser(preferences: SharedPreferences, value: Boolean) {
+        val edit = preferences.edit().putBoolean(SettingsKey.STARTED_BY_USER, value)
+        // a start reaches the disk later: it is set on the main thread too, which must not wait for it
+        if (value) edit.apply() else edit.commit()
+    }
 
     /**
      * The kill switch blocks all traffic in place of a core that went down. Kept across the
@@ -196,10 +217,11 @@ object Settings {
 
 
 
-    // the VPN core's port the app chose last (17079, or a free one: lib/hiddifycore/core_interface/core_ports.dart);
+    // the VPN core's port the app chose last (17079, or a free one: lib/hiddifycore/core_interface/core_ports.dart),
+    // or the service, for a start without the app (bg/CorePorts.kt);
     // before any start, the usual one: 17078 is the app's own core, in this same process
     var grpcServiceModePort: Int
-        get() = preferences.getInt(SettingsKey.GRPC_PORT, 17079)!!
+        get() = preferences.getInt(SettingsKey.GRPC_PORT, CorePorts.DEFAULT_BACK)
         set(value) = preferences.edit().putInt(SettingsKey.GRPC_PORT, value).apply()
 
 
